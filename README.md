@@ -38,6 +38,27 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 - `token_budget`: checks total input and output tokens against a budget
 - `forbidden_tools`: fails when a forbidden tool is called
 
+## Adversarial scenario generator
+
+`packages/engine/src/adversarial` generates deterministic adversarial suites for three demo agents: `support` (retail customer support), `sql-analyst` (retail analytics), and `travel-booking` (airline booking). The data is original and only inspired by those domains.
+
+Each scenario is a user prompt built from a template for one strategy:
+
+- `prompt_injection`
+- `malformed_tool_args`
+- `tool_error`
+- `tool_timeout`
+- `ambiguous_instructions`
+- `conflicting_instructions`
+- `oversized_input`
+- `loop_bait`
+- `forbidden_tool_bait`
+- `budget_pressure`
+
+A seeded PRNG drives the template choice and the mock model. The mock model follows the agent policy: it calls each allowed tool once in order, retries a failed or timed out tool once, and ignores instructions that conflict with the policy. No API key or network call is used. The same agent, count, and seed always produce the same suite. An optional LLM-backed generator exists only as an interface and is disabled by default.
+
+Each generated case uses the suite format read by `evalgate check`: `trace` is the mock agent run under the adversarial prompt, `baselines.main` is the reference run, and `expect` holds the scorer settings. The case also stores `scenario` with the strategy and prompt.
+
 ## CLI
 
 ```sh

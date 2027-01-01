@@ -73,3 +73,20 @@ export type {
   TokenBudgetConfig,
   ForbiddenToolsConfig
 } from "./scorers.js";
+
+export { demoAgents, findDemoAgent } from "./adversarial/agents.js";
+export type { DemoAgent, DemoTool } from "./adversarial/agents.js";
+export {
+  GENERATOR_VERSION,
+  STRATEGIES,
+  createRng,
+  generateSuite,
+  disabledLlmScenarioGenerator
+} from "./adversarial/generate.js";
+export type {
+  Strategy,
+  GeneratedSuite,
+  GeneratedCase,
+  GenerateOptions,
+  LlmScenarioGenerator
+} from "./adversarial/generate.js";
