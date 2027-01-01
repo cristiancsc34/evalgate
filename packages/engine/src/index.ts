@@ -93,3 +93,6 @@ export type {
   LlmScenarioGenerator
 } from "./adversarial/generate.js";
 export type { Variant } from "./adversarial/generate.js";
+
+export { PROMPTS, runPromptAgent, buildPromptDemoSuite } from "./prompt-demo.js";
+export type { PromptVersion, PromptDemoSuite } from "./prompt-demo.js";

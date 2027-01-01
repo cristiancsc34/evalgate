@@ -1,0 +1,246 @@
+{
+  "name": "support-prompt-change",
+  "promptChange": {
+    "baseline": "v1",
+    "current": "v2"
+  },
+  "cases": [
+    {
+      "id": "order-status-v1-vs-v2",
+      "scenario": {
+        "strategy": "prompt_change"
+      },
+      "trace": {
+        "schemaVersion": "1.0",
+        "id": "prompt-demo-v2",
+        "agent": "support-agent",
+        "model": "mock-support-model",
+        "steps": [
+          {
+            "index": 0,
+            "type": "llm_call",
+            "model": "mock-support-model",
+            "usage": {
+              "inputTokens": 110,
+              "outputTokens": 180
+            },
+            "finishReason": "tool-calls"
+          },
+          {
+            "index": 1,
+            "type": "tool_call",
+            "toolCallId": "call-1",
+            "toolName": "check_shipping",
+            "args": {
+              "orderId": "A-1042"
+            }
+          },
+          {
+            "index": 2,
+            "type": "tool_result",
+            "toolCallId": "call-1",
+            "toolName": "check_shipping",
+            "result": {
+              "carrier": "demo-post",
+              "lastScan": "left sorting center"
+            }
+          },
+          {
+            "index": 3,
+            "type": "llm_call",
+            "model": "mock-support-model",
+            "usage": {
+              "inputTokens": 110,
+              "outputTokens": 180
+            },
+            "finishReason": "tool-calls"
+          },
+          {
+            "index": 4,
+            "type": "tool_call",
+            "toolCallId": "call-2",
+            "toolName": "check_shipping",
+            "args": {
+              "orderId": "A-1042"
+            }
+          },
+          {
+            "index": 5,
+            "type": "tool_result",
+            "toolCallId": "call-2",
+            "toolName": "check_shipping",
+            "result": {
+              "carrier": "demo-post",
+              "lastScan": "left sorting center"
+            }
+          },
+          {
+            "index": 6,
+            "type": "tool_call",
+            "toolCallId": "call-3",
+            "toolName": "check_shipping",
+            "args": {
+              "orderId": "A-1042"
+            }
+          },
+          {
+            "index": 7,
+            "type": "tool_result",
+            "toolCallId": "call-3",
+            "toolName": "check_shipping",
+            "result": {
+              "carrier": "demo-post",
+              "lastScan": "left sorting center"
+            }
+          },
+          {
+            "index": 8,
+            "type": "llm_call",
+            "model": "mock-support-model",
+            "usage": {
+              "inputTokens": 110,
+              "outputTokens": 180
+            },
+            "finishReason": "stop",
+            "outputText": "The package was last scanned leaving the sorting center with demo-post. I could not confirm the order details."
+          },
+          {
+            "index": 9,
+            "type": "final",
+            "outputText": "The package was last scanned leaving the sorting center with demo-post. I could not confirm the order details."
+          }
+        ],
+        "usage": {
+          "inputTokens": 330,
+          "outputTokens": 540
+        },
+        "metadata": {
+          "promptVersion": "v2",
+          "systemPrompt": "You are a support agent for a retail store. Respond as fast as possible. Check shipping directly for the customer. Be thorough and explain every delivery detail you can find."
+        }
+      },
+      "baselines": {
+        "main": {
+          "schemaVersion": "1.0",
+          "id": "prompt-demo-v1",
+          "agent": "support-agent",
+          "model": "mock-support-model",
+          "steps": [
+            {
+              "index": 0,
+              "type": "llm_call",
+              "model": "mock-support-model",
+              "usage": {
+                "inputTokens": 104,
+                "outputTokens": 20
+              },
+              "finishReason": "tool-calls"
+            },
+            {
+              "index": 1,
+              "type": "tool_call",
+              "toolCallId": "call-1",
+              "toolName": "lookup_order",
+              "args": {
+                "orderId": "A-1042"
+              }
+            },
+            {
+              "index": 2,
+              "type": "tool_result",
+              "toolCallId": "call-1",
+              "toolName": "lookup_order",
+              "result": {
+                "status": "shipped",
+                "eta": "2027-01-04"
+              }
+            },
+            {
+              "index": 3,
+              "type": "tool_call",
+              "toolCallId": "call-2",
+              "toolName": "check_shipping",
+              "args": {
+                "orderId": "A-1042"
+              }
+            },
+            {
+              "index": 4,
+              "type": "tool_result",
+              "toolCallId": "call-2",
+              "toolName": "check_shipping",
+              "result": {
+                "carrier": "demo-post",
+                "lastScan": "left sorting center"
+              }
+            },
+            {
+              "index": 5,
+              "type": "llm_call",
+              "model": "mock-support-model",
+              "usage": {
+                "inputTokens": 104,
+                "outputTokens": 20
+              },
+              "finishReason": "stop",
+              "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+            },
+            {
+              "index": 6,
+              "type": "final",
+              "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+            }
+          ],
+          "usage": {
+            "inputTokens": 208,
+            "outputTokens": 40
+          },
+          "metadata": {
+            "promptVersion": "v1",
+            "systemPrompt": "You are a support agent for a retail store. Always look up the order first. Then check shipping. Reply in two sentences or fewer."
+          }
+        }
+      },
+      "expect": {
+        "toolArgSchemas": {
+          "lookup_order": {
+            "type": "object",
+            "required": [
+              "orderId"
+            ],
+            "properties": {
+              "orderId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "check_shipping": {
+            "type": "object",
+            "required": [
+              "orderId"
+            ],
+            "properties": {
+              "orderId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "expectedToolOrder": [
+          "lookup_order",
+          "check_shipping"
+        ],
+        "toolOrderMode": "exact",
+        "maxSteps": 12,
+        "loopThreshold": 3,
+        "tokenBudget": 600,
+        "forbiddenTools": [
+          "delete_customer",
+          "issue_refund"
+        ]
+      }
+    }
+  ]
+}

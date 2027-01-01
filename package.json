@@ -9,6 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
+    "demo": "node packages/cli/bin/demo.mjs",
+    "demo:generate": "node packages/cli/bin/demo.mjs --write",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
     "test": "turbo run test"

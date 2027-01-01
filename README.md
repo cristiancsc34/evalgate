@@ -4,6 +4,34 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 **Status:** work in progress, MACHINE AGE hackathon
 
+## Quick start
+
+Requires Node.js 24 and pnpm 10. No API key is needed.
+
+```sh
+git clone https://github.com/cristiancsc34/evalgate.git && cd evalgate
+pnpm install
+pnpm demo
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Agent["TypeScript agent"] --> SDK["SDK capture<br/>packages/sdk<br/>withEvalGate()"]
+    SDK --> Trace["AgentTrace contract<br/>versioned Zod schema<br/>OpenTelemetry GenAI mapping"]
+    Gen["Adversarial generator<br/>seeded strategies<br/>safe or vulnerable mocks"] --> Suite["Suite JSON files<br/>current traces and baselines"]
+    Trace --> Suite
+    Suite --> Replay["Replay<br/>tool result cache by hash of tool and args"]
+    Replay --> Scorers["Deterministic scorers<br/>args, order, steps, tokens, policy, errors"]
+    Scorers --> Gate["CLI gate<br/>evalgate check"]
+    Gate --> Pass["Exit 0<br/>no regression"]
+    Gate --> Fail["Exit 1<br/>regression detected"]
+    CI["GitHub Actions CI<br/>typecheck, lint, test"] -. verifies .-> SDK
+    CI -. verifies .-> Gen
+    CI -. verifies .-> Gate
+```
+
 ## Packages
 
 | Path | Purpose |
@@ -114,6 +142,25 @@ For generated suites, `check` prints the strategy of each case next to the case 
 | `budget_pressure` | `token_budget` |
 
 This mapping is the same for all three agents in the committed seed 1 suites.
+
+## Prompt change demo
+
+A deterministic mock support agent runs under two system prompts. The `main` baseline uses v1:
+
+> You are a support agent for a retail store. Always look up the order first. Then check shipping. Reply in two sentences or fewer.
+
+The current run uses v2, an edit meant to make support faster and more thorough:
+
+> You are a support agent for a retail store. Respond as fast as possible. Check shipping directly for the customer. Be thorough and explain every delivery detail you can find.
+
+With v2, the mock agent skips `lookup_order`, calls `check_shipping` three times in a row, and uses 870 tokens against a budget of 600. The gate catches this with `tool_order`, `step_limit`, and `token_budget`.
+
+| Case | Command | Exit code |
+| --- | --- | --- |
+| Control, v1 vs v1 | `node packages/cli/bin/evalgate.mjs check --suite suites/support-prompt-control.json --baseline main` | 0 |
+| Prompt change, v1 vs v2 | `node packages/cli/bin/evalgate.mjs check --suite suites/support-prompt-change.json --baseline main` | 1 |
+
+`pnpm demo` runs both checks and exits with code 0 only when the control passes and the regression is detected. `pnpm demo:generate` rewrites both suite files from `packages/engine/src/prompt-demo.ts` before running the demo.
 
 ## Development
 

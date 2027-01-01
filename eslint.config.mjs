@@ -6,6 +6,12 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
+    files: ["**/*.mjs"],
+    languageOptions: {
+      globals: { URL: "readonly", process: "readonly", console: "readonly" }
+    }
+  },
+  {
     rules: {
       "@typescript-eslint/no-unused-vars": "error",
       "no-restricted-imports": [

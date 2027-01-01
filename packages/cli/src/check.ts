@@ -57,6 +57,7 @@ export interface ScorerComparison {
 export interface CaseComparison {
   id: string;
   strategy?: string;
+  promptDetails?: string[];
   regressed: boolean;
   scorers: ScorerComparison[];
   replay: {
@@ -149,6 +150,26 @@ export function loadSuite(suitePath: string): Suite {
   return { name: raw.name, cases };
 }
 
+function promptDetails(baseline: AgentTrace, current: AgentTrace): string[] {
+  const before = baseline.metadata;
+  const after = current.metadata;
+  if (
+    before === undefined ||
+    after === undefined ||
+    typeof before.promptVersion !== "string" ||
+    typeof after.promptVersion !== "string" ||
+    typeof before.systemPrompt !== "string" ||
+    typeof after.systemPrompt !== "string"
+  ) {
+    return [];
+  }
+  return [
+    `  system prompt: ${before.promptVersion} -> ${after.promptVersion}${before.systemPrompt === after.systemPrompt ? " (unchanged)" : " (changed)"}`,
+    `  baseline prompt (${before.promptVersion}): ${before.systemPrompt}`,
+    `  current prompt (${after.promptVersion}): ${after.systemPrompt}`
+  ];
+}
+
 /** Compares each case against the named baseline. A regression is a scorer that passed on the baseline and fails now. */
 export function checkSuite(suite: Suite, baseline: string): CheckReport {
   const cases = suite.cases.map((suiteCase): CaseComparison => {
@@ -175,6 +196,9 @@ export function checkSuite(suite: Suite, baseline: string): CheckReport {
     return {
       id: suiteCase.id,
       ...(suiteCase.strategy !== undefined ? { strategy: suiteCase.strategy } : {}),
+      ...(promptDetails(baselineTrace, suiteCase.trace).length > 0
+        ? { promptDetails: promptDetails(baselineTrace, suiteCase.trace) }
+        : {}),
       regressed: scorers.some((s) => s.regressed),
       scorers,
       replay: {
@@ -193,6 +217,7 @@ export function formatReport(report: CheckReport): string {
   for (const suiteCase of report.cases) {
     const strategyLabel = suiteCase.strategy !== undefined ? ` [strategy: ${suiteCase.strategy}]` : "";
     lines.push(`${suiteCase.regressed ? "REGRESSION" : "ok"} ${suiteCase.id}${strategyLabel}`);
+    lines.push(...(suiteCase.promptDetails ?? []));
     lines.push(
       `  replay: ${suiteCase.replay.steps} steps, ${suiteCase.replay.cacheHits} cache hits, ${suiteCase.replay.deterministic ? "deterministic" : "nondeterministic"}`
     );
