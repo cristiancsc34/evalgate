@@ -4,6 +4,8 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 **Status:** work in progress, MACHINE AGE hackathon
 
+**Live demo:** [https://evalgate-three.vercel.app](https://evalgate-three.vercel.app)
+
 ## Quick start
 
 Requires Node.js 24 and pnpm 10. No API key is needed.
@@ -27,7 +29,7 @@ flowchart LR
     Scorers --> Gate["CLI gate<br/>evalgate check"]
     Gate --> Pass["Exit 0<br/>no regression"]
     Gate --> Fail["Exit 1<br/>regression detected"]
-    CI["GitHub Actions CI<br/>typecheck, lint, test"] -. verifies .-> SDK
+    CI["GitHub Actions CI<br/>typecheck, lint, test, build"] -. verifies .-> SDK
     CI -. verifies .-> Gen
     CI -. verifies .-> Gate
 ```
@@ -39,7 +41,7 @@ flowchart LR
 | `packages/sdk` | Captures AI SDK model and tool steps into an AgentTrace |
 | `packages/engine` | Trace contract, deterministic replay, and step comparison |
 | `packages/cli` | Command-line regression gate (`evalgate check`) |
-| `apps/web` | Web dashboard (placeholder) |
+| `apps/web` | Next.js dashboard for traces and regression checks |
 
 ## Trace contract
 
@@ -162,6 +164,32 @@ With v2, the mock agent skips `lookup_order`, calls `check_shipping` three times
 
 `pnpm demo` runs both checks and exits with code 0 only when the control passes and the regression is detected. `pnpm demo:generate` rewrites both suite files from `packages/engine/src/prompt-demo.ts` before running the demo.
 
+## Web dashboard
+
+Live demo: [evalgate-three.vercel.app](https://evalgate-three.vercel.app)
+
+The web dashboard is a Next.js App Router application. It reads the committed files in `suites/` and uses the same check logic as `evalgate check`. It needs no API key and does not call models or tools.
+
+- `/`: overview of EvalGate
+- `/traces`: list of suites, with links to each current trace and its baseline
+- `/checks`: safe versus vulnerable agents, prompt change versus control, and regressions by scorer
+
+Run from the repository root:
+
+```sh
+pnpm install
+pnpm --filter @evalgate/web dev
+```
+
+Open http://localhost:3000.
+
+```sh
+pnpm --filter @evalgate/web build
+python3 -m http.server 8000 --directory apps/web/out
+```
+
+The build writes a static site to `apps/web/out`. For a Vercel deployment, use the root directory `apps/web` and the Next.js framework preset.
+
 ## Development
 
 Requires Node.js 24 and pnpm 10.
@@ -171,6 +199,7 @@ pnpm install
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm build
 ```
 
 ## Dependency licenses
@@ -188,6 +217,14 @@ pnpm test
 | `typescript-eslint` | 8.79.0 | dev | MIT |
 | `vitest` | 5.1.2 | dev | MIT |
 | `@evalgate/engine` (used by `@evalgate/cli`) | 0.0.0 | internal runtime | MIT |
+| `next` (used by `@evalgate/web`) | 16.5.3 | runtime | MIT |
+| `react` (used by `@evalgate/web`) | 19.3.1 | runtime | MIT |
+| `react-dom` (used by `@evalgate/web`) | 19.3.1 | runtime | MIT |
+| `lucide-react` (used by `@evalgate/web`) | 1.98.0 | runtime | ISC |
+| `@evalgate/engine` (used by `@evalgate/web`) | 0.0.0 | internal runtime | MIT |
+| `@evalgate/cli` (used by `@evalgate/web`) | 0.0.0 | internal runtime | MIT |
+| `@types/react` | 19.3.4 | dev | MIT |
+| `@types/react-dom` | 19.3.0 | dev | MIT |
 
 No code from any `ee/` folder is used.
 
