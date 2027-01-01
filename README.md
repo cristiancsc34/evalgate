@@ -8,7 +8,7 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 | Path | Purpose |
 | --- | --- |
-| `packages/sdk` | Captures agent execution steps |
+| `packages/sdk` | Captures AI SDK model and tool steps into an AgentTrace |
 | `packages/engine` | Trace contract, deterministic replay, and step comparison |
 | `packages/cli` | Command-line regression gate |
 | `apps/web` | Web dashboard (placeholder) |
@@ -19,6 +19,10 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 - Fixture: `packages/engine/fixtures/support-order-status.json`
 - JSON Schema: `packages/engine/schema/agent-trace.v1.json`
+
+## Capture
+
+`withEvalGate(model, { agent })` in `packages/sdk` wraps an AI SDK language model with `wrapLanguageModel`. It records `llm_call`, `tool_call`, and `tool_result` steps for `generateText` and `streamText`. `toJSON()` returns the trace as JSON, and `finalizeTrace` appends the `final` step. Tests use `MockLanguageModelV4` from `ai/test`, so no API key is needed.
 
 ## Replay
 
@@ -50,6 +54,8 @@ pnpm test
 | Dependency | Version | Type | License |
 | --- | --- | --- | --- |
 | `zod` (used by `@evalgate/engine`) | 4.6.7 | runtime | MIT |
+| `ai` (used by `@evalgate/sdk`) | 7.1.23 | runtime | Apache-2.0 |
+| `@evalgate/engine` (used by `@evalgate/sdk`) | 0.0.0 | internal runtime | MIT |
 | `@eslint/js` | 10.0.1 | dev | MIT |
 | `@types/node` | 24.19.5 | dev | MIT |
 | `eslint` | 10.17.0 | dev | MIT |

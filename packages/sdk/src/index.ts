@@ -30,3 +30,6 @@ export async function captureCall<T>(
   record({ name, startedAt, durationMs: now() - startedAt, status: "ok", output });
   return output;
 }
+
+export { withEvalGate, finalizeTrace } from "./with-eval-gate.js";
+export type { EvalGateOptions, EvalGateRecorder } from "./with-eval-gate.js";
