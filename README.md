@@ -9,9 +9,16 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 | Path | Purpose |
 | --- | --- |
 | `packages/sdk` | Captures agent execution steps |
-| `packages/engine` | Replays traces and compares agent steps |
+| `packages/engine` | Trace contract, replay, and step comparison |
 | `packages/cli` | Command-line regression gate |
 | `apps/web` | Web dashboard (placeholder) |
+
+## Trace contract
+
+`packages/engine/src/trace.ts` defines the versioned `AgentTrace` format (`schemaVersion: "1.0"`) with Zod validation. A trace has `id`, `agent`, `model`, and `steps`, where each step is one of `llm_call`, `tool_call`, `tool_result`, or `final`, plus optional token usage, cost, and latency. `traceToOtelSpans` and `otelSpansToTrace` convert between a trace and OpenTelemetry GenAI span attributes (`gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.tool.name`, `gen_ai.tool.call.id`).
+
+- Fixture: `packages/engine/fixtures/support-order-status.json`
+- JSON Schema: `packages/engine/schema/agent-trace.v1.json`
 
 ## Development
 
@@ -26,10 +33,9 @@ pnpm test
 
 ## Dependency licenses
 
-There are no third-party runtime dependencies. The following development dependencies are shared by the workspace.
-
 | Dependency | Version | Type | License |
 | --- | --- | --- | --- |
+| `zod` (used by `@evalgate/engine`) | 4.6.7 | runtime | MIT |
 | `@eslint/js` | 10.0.1 | dev | MIT |
 | `@types/node` | 24.19.5 | dev | MIT |
 | `eslint` | 10.17.0 | dev | MIT |

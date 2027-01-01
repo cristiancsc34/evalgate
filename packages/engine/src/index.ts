@@ -14,3 +14,27 @@ export function diffSteps(baseline: readonly string[], current: readonly string[
   }
   return diffs;
 }
+
+export {
+  TRACE_SCHEMA_VERSION,
+  agentTraceSchema,
+  stepSchema,
+  parseTrace,
+  safeParseTrace,
+  traceJsonSchema,
+  traceToOtelSpans,
+  otelSpansToTrace
+} from "./trace.js";
+export type {
+  AgentTrace,
+  Step,
+  LlmCallStep,
+  ToolCallStep,
+  ToolResultStep,
+  FinalStep,
+  TokenUsage,
+  TraceIssue,
+  ParseTraceResult,
+  OtelAttributes,
+  OtelSpanRecord
+} from "./trace.js";
