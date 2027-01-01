@@ -1,0 +1,26 @@
+import eslint from "@eslint/js";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  { ignores: ["**/dist/**", "**/.next/**", "**/.turbo/**", "**/coverage/**"] },
+  eslint.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    rules: {
+      "@typescript-eslint/no-unused-vars": "error",
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)ee(/|$)",
+              message: "Do not import code from enterprise-licensed ee/ folders."
+            }
+          ]
+        }
+      ],
+      eqeqeq: ["error", "always"],
+      "no-debugger": "error"
+    }
+  }
+);
