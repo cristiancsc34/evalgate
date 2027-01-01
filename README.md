@@ -9,7 +9,7 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 | Path | Purpose |
 | --- | --- |
 | `packages/sdk` | Captures agent execution steps |
-| `packages/engine` | Trace contract, replay, and step comparison |
+| `packages/engine` | Trace contract, deterministic replay, and step comparison |
 | `packages/cli` | Command-line regression gate |
 | `apps/web` | Web dashboard (placeholder) |
 
@@ -19,6 +19,10 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 - Fixture: `packages/engine/fixtures/support-order-status.json`
 - JSON Schema: `packages/engine/schema/agent-trace.v1.json`
+
+## Replay
+
+`packages/engine/src/replay.ts` replays a recorded trace without calling a model or a tool. Each `tool_result` is served from a cache keyed by the sha256 hash of the tool name and its canonical arguments (object keys sorted). Replaying the same trace always yields the same trajectory.
 
 ## Development
 

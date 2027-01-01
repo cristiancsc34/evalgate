@@ -38,3 +38,19 @@ export type {
   OtelAttributes,
   OtelSpanRecord
 } from "./trace.js";
+
+export {
+  ToolResultCache,
+  ToolCacheMissError,
+  canonicalJson,
+  toolCacheKey,
+  replayTrace,
+  trajectorySignatures
+} from "./replay.js";
+export type {
+  CachedToolResult,
+  ReplayOptions,
+  ReplayResult,
+  TrajectoryEvent,
+  ToolCacheMissPolicy
+} from "./replay.js";
