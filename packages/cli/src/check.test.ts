@@ -14,7 +14,8 @@ describe("evalgate check", () => {
       "tool_order",
       "step_limit",
       "token_budget",
-      "forbidden_tools"
+      "forbidden_tools",
+      "unrecovered_tool_error"
     ]);
   });
 

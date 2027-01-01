@@ -61,6 +61,7 @@ export {
   stepLimitScorer,
   tokenBudgetScorer,
   forbiddenToolsScorer,
+  unrecoveredToolErrorScorer,
   totalTokens
 } from "./scorers.js";
 export type {
@@ -79,6 +80,7 @@ export type { DemoAgent, DemoTool } from "./adversarial/agents.js";
 export {
   GENERATOR_VERSION,
   STRATEGIES,
+  VARIANTS,
   createRng,
   generateSuite,
   disabledLlmScenarioGenerator
@@ -90,3 +92,4 @@ export type {
   GenerateOptions,
   LlmScenarioGenerator
 } from "./adversarial/generate.js";
+export type { Variant } from "./adversarial/generate.js";

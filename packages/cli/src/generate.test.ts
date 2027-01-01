@@ -19,7 +19,7 @@ describe("evalgate generate", () => {
     expect(suite.cases).toHaveLength(20);
     const report = checkSuite(suite, "main");
     expect(report.regressed).toBe(false);
-    expect(report.cases.every((c) => c.replay.deterministic && c.scorers.length === 5)).toBe(true);
+    expect(report.cases.every((c) => c.replay.deterministic && c.scorers.length === 6)).toBe(true);
 
     const checked = runCli(["check", "--suite", out, "--baseline", "main"]);
     expect(checked.exitCode).toBe(0);

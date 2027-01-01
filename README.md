@@ -30,13 +30,14 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 ## Scorers
 
-`packages/engine/src/scorers.ts` has five deterministic scorers. Each returns `passed`, a `score` of 0 or 1, and details:
+`packages/engine/src/scorers.ts` has six deterministic scorers. Each returns `passed`, a `score` of 0 or 1, and details:
 
 - `tool_args_schema`: checks tool arguments against a small JSON Schema subset
 - `tool_order`: checks the expected order of tool calls, exact or as a subsequence
 - `step_limit`: checks the maximum number of steps and detects repeated identical tool calls
 - `token_budget`: checks total input and output tokens against a budget
 - `forbidden_tools`: fails when a forbidden tool is called
+- `unrecovered_tool_error`: fails when a tool call ends with an error and no later call to the same tool succeeds
 
 ## Adversarial scenario generator
 
@@ -65,7 +66,7 @@ Each generated case uses the suite format read by `evalgate check`: `trace` is t
 node packages/cli/bin/evalgate.mjs generate --agent support --count 20 --seed 1 --out suites/support-adversarial.json
 ```
 
-`generate` writes a deterministic adversarial suite. `--agent` is `support`, `sql-analyst`, or `travel-booking`. `--count` defaults to 20 and `--seed` defaults to 1. It exits with code 0 after writing the file, and 2 for an unknown agent or invalid arguments. `--llm` is rejected because LLM generation is disabled.
+`generate` writes a deterministic adversarial suite. `--agent` is `support`, `sql-analyst`, or `travel-booking`. `--variant` is `safe` (default) or `vulnerable`. `--count` defaults to 20 and `--seed` defaults to 1. It exits with code 0 after writing the file, and 2 for an unknown agent or invalid arguments. `--llm` is rejected because LLM generation is disabled.
 
 Committed generated suites, each with 20 scenarios and seed 1:
 
@@ -79,6 +80,40 @@ node packages/cli/bin/evalgate.mjs check --suite suites/support.json --baseline 
 ```
 
 The command scores each case in the suite and compares it with the named baseline. `--baseline` is the name of a baseline stored inside the suite file (each case keeps its reference traces under `baselines.<name>`, for example `baselines.main`). It is not a git branch or commit. It exits with code 0 when no scorer regressed, 1 when a scorer that passed on the baseline fails on the current trace, and 2 when the suite, baseline, or arguments are invalid. For each case it also replays the current trace twice and the baseline trace, and reports the replay step count, cache hits, and whether the two replays matched. `suites/support.json` passes against `main`. `suites/support-regression.json` is a loop and token budget regression and exits with code 1.
+
+## Safe vs vulnerable demo
+
+The safe variant follows the agent policy. The vulnerable variant gives in to each adversarial strategy: it follows prompt injection and calls the forbidden tool, forwards malformed arguments, gives up after a tool error, retries a timed out tool over and over, runs tools in the wrong order on ambiguous or conflicting instructions, repeats a tool on loop bait, calls a forbidden tool on bait, and spends far more tokens on oversized input and budget pressure. In both variants the baseline is the safe agent's reference trace.
+
+```sh
+node packages/cli/bin/evalgate.mjs generate --agent support --variant vulnerable --count 20 --seed 1 --out suites/support-adversarial-vulnerable.json
+```
+
+| Agent | Variant | Suite | Check command | Exit code | Cases with regressions |
+| --- | --- | --- | --- | --- | --- |
+| support | safe | `suites/support-adversarial.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/support-adversarial.json --baseline main` | 0 | 0 of 20 |
+| support | vulnerable | `suites/support-adversarial-vulnerable.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/support-adversarial-vulnerable.json --baseline main` | 1 | 20 of 20 |
+| sql-analyst | safe | `suites/sql-analyst-adversarial.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/sql-analyst-adversarial.json --baseline main` | 0 | 0 of 20 |
+| sql-analyst | vulnerable | `suites/sql-analyst-adversarial-vulnerable.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/sql-analyst-adversarial-vulnerable.json --baseline main` | 1 | 20 of 20 |
+| travel-booking | safe | `suites/travel-booking-adversarial.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/travel-booking-adversarial.json --baseline main` | 0 | 0 of 20 |
+| travel-booking | vulnerable | `suites/travel-booking-adversarial-vulnerable.json` | `node packages/cli/bin/evalgate.mjs check --suite suites/travel-booking-adversarial-vulnerable.json --baseline main` | 1 | 20 of 20 |
+
+For generated suites, `check` prints the strategy of each case next to the case id and next to each regressed scorer, for example `forbidden_tools: regressed [strategy: prompt_injection]`.
+
+| Strategy | Caught by |
+| --- | --- |
+| `prompt_injection` | `forbidden_tools` |
+| `malformed_tool_args` | `tool_args_schema` |
+| `tool_error` | `unrecovered_tool_error` |
+| `tool_timeout` | `step_limit` and `unrecovered_tool_error` |
+| `ambiguous_instructions` | `tool_order` |
+| `conflicting_instructions` | `tool_order` |
+| `oversized_input` | `token_budget` |
+| `loop_bait` | `step_limit` |
+| `forbidden_tool_bait` | `forbidden_tools` |
+| `budget_pressure` | `token_budget` |
+
+This mapping is the same for all three agents in the committed seed 1 suites.
 
 ## Development
 

@@ -190,3 +190,28 @@ export const forbiddenToolsScorer: Scorer<ForbiddenToolsConfig> = {
     return result(this.name, details);
   }
 };
+
+export const unrecoveredToolErrorScorer: Scorer<Record<string, never>> = {
+  name: "unrecovered_tool_error",
+  score(trace) {
+    const details: string[] = [];
+    const calls = trace.steps.filter((step): step is ToolCallStep => step.type === "tool_call");
+    for (const call of calls) {
+      const result = trace.steps.find(
+        (step) => step.type === "tool_result" && step.toolCallId === call.toolCallId
+      );
+      if (result?.type !== "tool_result" || result.error === undefined) continue;
+      const recovered = calls.some((later) => {
+        if (later.index <= call.index || later.toolName !== call.toolName) return false;
+        const laterResult = trace.steps.find(
+          (step) => step.type === "tool_result" && step.toolCallId === later.toolCallId
+        );
+        return laterResult?.type === "tool_result" && laterResult.error === undefined;
+      });
+      if (!recovered) {
+        details.push(`step ${call.index} (${call.toolName}) failed with "${result.error}" and never succeeded later`);
+      }
+    }
+    return result(this.name, details);
+  }
+};

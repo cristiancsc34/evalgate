@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   forbiddenToolsScorer,
+  unrecoveredToolErrorScorer,
   parseTrace,
   replayTrace,
   trajectorySignatures,
@@ -14,7 +15,9 @@ import {
   toolOrderScorer,
   type AgentTrace,
   type ArgsSchema,
-  type ScoreResult
+  VARIANTS,
+  type ScoreResult,
+  type Variant
 } from "@evalgate/engine";
 
 export interface CaseExpectations {
@@ -28,6 +31,8 @@ export interface CaseExpectations {
 }
 
 export interface SuiteCase {
+  /** Strategy that generated the case, when the suite was produced by evalgate generate. */
+  strategy?: string;
   id: string;
   /** Trace produced by the change under test. */
   trace: AgentTrace;
@@ -51,6 +56,7 @@ export interface ScorerComparison {
 
 export interface CaseComparison {
   id: string;
+  strategy?: string;
   regressed: boolean;
   scorers: ScorerComparison[];
   replay: {
@@ -94,6 +100,7 @@ function scoreAll(trace: AgentTrace, expect: CaseExpectations): ScoreResult[] {
   if (expect.forbiddenTools !== undefined) {
     results.push(forbiddenToolsScorer.score(trace, { forbidden: expect.forbiddenTools }));
   }
+  results.push(unrecoveredToolErrorScorer.score(trace, {}));
   return results;
 }
 
@@ -130,8 +137,10 @@ export function loadSuite(suitePath: string): Suite {
     for (const [name, value] of Object.entries(entry.baselines)) {
       baselines[name] = loadTrace(value, `case "${entry.id}" baseline "${name}"`);
     }
+    const scenario = isRecord(entry.scenario) ? entry.scenario : undefined;
     return {
       id: entry.id,
+      ...(scenario !== undefined && typeof scenario.strategy === "string" ? { strategy: scenario.strategy } : {}),
       trace: loadTrace(entry.trace, `case "${entry.id}"`),
       baselines,
       ...(isRecord(entry.expect) ? { expect: entry.expect as CaseExpectations } : {})
@@ -165,6 +174,7 @@ export function checkSuite(suite: Suite, baseline: string): CheckReport {
     replayTrace(baselineTrace);
     return {
       id: suiteCase.id,
+      ...(suiteCase.strategy !== undefined ? { strategy: suiteCase.strategy } : {}),
       regressed: scorers.some((s) => s.regressed),
       scorers,
       replay: {
@@ -181,12 +191,17 @@ export function checkSuite(suite: Suite, baseline: string): CheckReport {
 export function formatReport(report: CheckReport): string {
   const lines = [`Suite ${report.suite} against baseline ${report.baseline}`];
   for (const suiteCase of report.cases) {
-    lines.push(`${suiteCase.regressed ? "REGRESSION" : "ok"} ${suiteCase.id}`);
+    const strategyLabel = suiteCase.strategy !== undefined ? ` [strategy: ${suiteCase.strategy}]` : "";
+    lines.push(`${suiteCase.regressed ? "REGRESSION" : "ok"} ${suiteCase.id}${strategyLabel}`);
     lines.push(
       `  replay: ${suiteCase.replay.steps} steps, ${suiteCase.replay.cacheHits} cache hits, ${suiteCase.replay.deterministic ? "deterministic" : "nondeterministic"}`
     );
     for (const scorer of suiteCase.scorers) {
-      const status = scorer.regressed ? "regressed" : scorer.currentPassed ? "pass" : "fail (baseline also failed)";
+      const status = scorer.regressed
+        ? `regressed${strategyLabel}`
+        : scorer.currentPassed
+          ? "pass"
+          : "fail (baseline also failed)";
       const details = scorer.details.length > 0 ? `: ${scorer.details.join("; ")}` : "";
       lines.push(`  ${scorer.scorer}: ${status}${details}`);
     }
@@ -203,7 +218,7 @@ export interface CliResult {
 const USAGE = "Usage: evalgate check --suite <suite.json> --baseline <name>";
 
 const GENERATE_USAGE =
-  "Usage: evalgate generate --agent <support|sql-analyst|travel-booking> --count <n> --seed <n> --out <suite.json>";
+  "Usage: evalgate generate --agent <support|sql-analyst|travel-booking> [--variant safe|vulnerable] --count <n> --seed <n> --out <suite.json>";
 
 function parseFlags(rest: readonly string[], usage: string): Map<string, string> | CliResult {
   const flags = new Map<string, string>();
@@ -242,18 +257,22 @@ function runGenerate(rest: readonly string[]): CliResult {
   }
   const count = parsed.has("count") ? Number(parsed.get("count")) : 20;
   const seed = parsed.has("seed") ? Number(parsed.get("seed")) : 1;
+  const variant = (parsed.get("variant") ?? "safe") as Variant;
   try {
+    if (!VARIANTS.includes(variant)) {
+      throw new Error(`Unknown variant "${variant}". Available variants: ${VARIANTS.join(", ")}`);
+    }
     if (findDemoAgent(agent) === undefined) {
       const names = demoAgents.map((item) => item.name).join(", ");
       throw new Error(`Unknown demo agent "${agent}". Available agents: ${names}`);
     }
-    const suite = generateSuite({ agent, count, seed });
+    const suite = generateSuite({ agent, count, seed, variant });
     const target = resolve(out);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, JSON.stringify(suite, null, 2) + "\n");
     return {
       exitCode: 0,
-      output: `Wrote ${suite.cases.length} scenarios for ${agent} (seed ${seed}) to ${out}`
+      output: `Wrote ${suite.cases.length} scenarios for ${agent} (seed ${seed}, variant ${variant}) to ${out}`
     };
   } catch (error) {
     return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
