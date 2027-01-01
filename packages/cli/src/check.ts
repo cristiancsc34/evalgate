@@ -1,0 +1,213 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import {
+  forbiddenToolsScorer,
+  parseTrace,
+  stepLimitScorer,
+  tokenBudgetScorer,
+  toolArgsSchemaScorer,
+  toolOrderScorer,
+  type AgentTrace,
+  type ArgsSchema,
+  type ScoreResult
+} from "@evalgate/engine";
+
+export interface CaseExpectations {
+  toolArgSchemas?: Record<string, ArgsSchema>;
+  expectedToolOrder?: string[];
+  toolOrderMode?: "exact" | "subsequence";
+  maxSteps?: number;
+  loopThreshold?: number;
+  tokenBudget?: number;
+  forbiddenTools?: string[];
+}
+
+export interface SuiteCase {
+  id: string;
+  /** Trace produced by the change under test. */
+  trace: AgentTrace;
+  /** Baseline traces keyed by baseline name, for example "main". */
+  baselines: Record<string, AgentTrace>;
+  expect?: CaseExpectations;
+}
+
+export interface Suite {
+  name: string;
+  cases: SuiteCase[];
+}
+
+export interface ScorerComparison {
+  scorer: string;
+  baselinePassed: boolean;
+  currentPassed: boolean;
+  regressed: boolean;
+  details: string[];
+}
+
+export interface CaseComparison {
+  id: string;
+  regressed: boolean;
+  scorers: ScorerComparison[];
+}
+
+export interface CheckReport {
+  suite: string;
+  baseline: string;
+  regressed: boolean;
+  cases: CaseComparison[];
+}
+
+function scoreAll(trace: AgentTrace, expect: CaseExpectations): ScoreResult[] {
+  const results: ScoreResult[] = [];
+  if (expect.toolArgSchemas !== undefined) {
+    results.push(toolArgsSchemaScorer.score(trace, { schemas: expect.toolArgSchemas }));
+  }
+  if (expect.expectedToolOrder !== undefined) {
+    results.push(
+      toolOrderScorer.score(trace, {
+        expected: expect.expectedToolOrder,
+        ...(expect.toolOrderMode !== undefined ? { mode: expect.toolOrderMode } : {})
+      })
+    );
+  }
+  if (expect.maxSteps !== undefined) {
+    results.push(
+      stepLimitScorer.score(trace, {
+        maxSteps: expect.maxSteps,
+        ...(expect.loopThreshold !== undefined ? { loopThreshold: expect.loopThreshold } : {})
+      })
+    );
+  }
+  if (expect.tokenBudget !== undefined) {
+    results.push(tokenBudgetScorer.score(trace, { maxTokens: expect.tokenBudget }));
+  }
+  if (expect.forbiddenTools !== undefined) {
+    results.push(forbiddenToolsScorer.score(trace, { forbidden: expect.forbiddenTools }));
+  }
+  return results;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Loads a suite file. Trace paths inside the suite are resolved relative to the suite file. */
+export function loadSuite(suitePath: string): Suite {
+  const absolute = resolve(suitePath);
+  const raw: unknown = JSON.parse(readFileSync(absolute, "utf8"));
+  if (!isRecord(raw) || typeof raw.name !== "string" || !Array.isArray(raw.cases)) {
+    throw new Error(`Invalid suite ${suitePath}: expected an object with "name" and "cases"`);
+  }
+  const base = dirname(absolute);
+  const loadTrace = (value: unknown, where: string): AgentTrace => {
+    if (typeof value === "string") {
+      return parseTrace(JSON.parse(readFileSync(resolve(base, value), "utf8")) as unknown);
+    }
+    try {
+      return parseTrace(value);
+    } catch (error) {
+      throw new Error(`Invalid trace in ${where}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+  };
+  const cases = raw.cases.map((entry, i): SuiteCase => {
+    if (!isRecord(entry) || typeof entry.id !== "string") {
+      throw new Error(`Invalid suite ${suitePath}: case ${i} needs an "id"`);
+    }
+    if (!isRecord(entry.baselines)) {
+      throw new Error(`Invalid suite ${suitePath}: case "${entry.id}" needs "baselines"`);
+    }
+    const baselines: Record<string, AgentTrace> = {};
+    for (const [name, value] of Object.entries(entry.baselines)) {
+      baselines[name] = loadTrace(value, `case "${entry.id}" baseline "${name}"`);
+    }
+    return {
+      id: entry.id,
+      trace: loadTrace(entry.trace, `case "${entry.id}"`),
+      baselines,
+      ...(isRecord(entry.expect) ? { expect: entry.expect as CaseExpectations } : {})
+    };
+  });
+  return { name: raw.name, cases };
+}
+
+/** Compares each case against the named baseline. A regression is a scorer that passed on the baseline and fails now. */
+export function checkSuite(suite: Suite, baseline: string): CheckReport {
+  const cases = suite.cases.map((suiteCase): CaseComparison => {
+    const baselineTrace = suiteCase.baselines[baseline];
+    if (baselineTrace === undefined) {
+      throw new Error(`Case "${suiteCase.id}" has no baseline named "${baseline}"`);
+    }
+    const expect = suiteCase.expect ?? {};
+    const before = new Map(scoreAll(baselineTrace, expect).map((r) => [r.scorer, r]));
+    const scorers = scoreAll(suiteCase.trace, expect).map((current): ScorerComparison => {
+      const previous = before.get(current.scorer);
+      const baselinePassed = previous?.passed ?? true;
+      return {
+        scorer: current.scorer,
+        baselinePassed,
+        currentPassed: current.passed,
+        regressed: baselinePassed && !current.passed,
+        details: current.details
+      };
+    });
+    return { id: suiteCase.id, regressed: scorers.some((s) => s.regressed), scorers };
+  });
+  return { suite: suite.name, baseline, regressed: cases.some((c) => c.regressed), cases };
+}
+
+export function formatReport(report: CheckReport): string {
+  const lines = [`Suite ${report.suite} against baseline ${report.baseline}`];
+  for (const suiteCase of report.cases) {
+    lines.push(`${suiteCase.regressed ? "REGRESSION" : "ok"} ${suiteCase.id}`);
+    for (const scorer of suiteCase.scorers) {
+      const status = scorer.regressed ? "regressed" : scorer.currentPassed ? "pass" : "fail (baseline also failed)";
+      const details = scorer.details.length > 0 ? `: ${scorer.details.join("; ")}` : "";
+      lines.push(`  ${scorer.scorer}: ${status}${details}`);
+    }
+  }
+  lines.push(report.regressed ? "Result: regression detected" : "Result: no regression");
+  return lines.join("\n");
+}
+
+export interface CliResult {
+  exitCode: number;
+  output: string;
+}
+
+const USAGE = "Usage: evalgate check --suite <suite.json> --baseline <name>";
+
+export function runCli(argv: readonly string[]): CliResult {
+  const [command, ...rest] = argv;
+  if (command !== "check") {
+    return { exitCode: 2, output: USAGE };
+  }
+  const flags = new Map<string, string>();
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i] as string;
+    if (!arg.startsWith("--")) {
+      return { exitCode: 2, output: `Unexpected argument ${arg}\n${USAGE}` };
+    }
+    const eq = arg.indexOf("=");
+    if (eq !== -1) {
+      flags.set(arg.slice(2, eq), arg.slice(eq + 1));
+    } else {
+      const value = rest[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        return { exitCode: 2, output: `Missing value for ${arg}\n${USAGE}` };
+      }
+      flags.set(arg.slice(2), value);
+      i++;
+    }
+  }
+  const suitePath = flags.get("suite");
+  const baseline = flags.get("baseline");
+  if (suitePath === undefined || baseline === undefined) {
+    return { exitCode: 2, output: USAGE };
+  }
+  try {
+    const report = checkSuite(loadSuite(suitePath), baseline);
+    return { exitCode: report.regressed ? 1 : 0, output: formatReport(report) };
+  } catch (error) {
+    return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
+  }
+}

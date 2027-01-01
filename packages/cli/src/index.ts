@@ -13,3 +13,6 @@ export function checkSteps(baseline: readonly string[], current: readonly string
   );
   return { exitCode: 1, message: lines.join("\n") };
 }
+
+export { checkSuite, loadSuite, runCli, formatReport } from "./check.js";
+export type { Suite, SuiteCase, CheckReport, CliResult, CaseExpectations } from "./check.js";

@@ -10,7 +10,7 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 | --- | --- |
 | `packages/sdk` | Captures AI SDK model and tool steps into an AgentTrace |
 | `packages/engine` | Trace contract, deterministic replay, and step comparison |
-| `packages/cli` | Command-line regression gate |
+| `packages/cli` | Command-line regression gate (`evalgate check`) |
 | `apps/web` | Web dashboard (placeholder) |
 
 ## Trace contract
@@ -37,6 +37,14 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 - `step_limit`: checks the maximum number of steps and detects repeated identical tool calls
 - `token_budget`: checks total input and output tokens against a budget
 - `forbidden_tools`: fails when a forbidden tool is called
+
+## CLI
+
+```sh
+node packages/cli/bin/evalgate.mjs check --suite suites/support.json --baseline main
+```
+
+The command scores each case in the suite and compares it with the named baseline. It exits with code 0 when no scorer regressed, 1 when a scorer that passed on the baseline fails on the current trace, and 2 when the suite, baseline, or arguments are invalid. `suites/support.json` passes against `main`. `suites/support-regression.json` is a loop and token budget regression and exits with code 1.
 
 ## Development
 

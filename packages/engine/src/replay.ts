@@ -32,12 +32,14 @@ export interface CachedToolResult {
 export type ToolCacheMissPolicy = "error" | "record";
 
 export class ToolCacheMissError extends Error {
-  constructor(
-    readonly toolName: string,
-    readonly key: string
-  ) {
+  readonly toolName: string;
+  readonly key: string;
+
+  constructor(toolName: string, key: string) {
     super(`No recorded result for tool "${toolName}" (cache key ${key.slice(0, 12)})`);
     this.name = "ToolCacheMissError";
+    this.toolName = toolName;
+    this.key = key;
   }
 }
 

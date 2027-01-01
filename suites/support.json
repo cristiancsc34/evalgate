@@ -1,0 +1,178 @@
+{
+  "name": "support",
+  "cases": [
+    {
+      "id": "order-status",
+      "trace": {
+        "schemaVersion": "1.0",
+        "id": "trace-support-001",
+        "agent": "support-agent",
+        "model": "mock-support-model",
+        "usage": {
+          "inputTokens": 212,
+          "outputTokens": 64
+        },
+        "costUsd": 0.0004,
+        "latencyMs": 1830,
+        "metadata": {
+          "suite": "support",
+          "scenario": "order-status"
+        },
+        "steps": [
+          {
+            "index": 0,
+            "type": "llm_call",
+            "startedAt": 1798800000000,
+            "latencyMs": 640,
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 18
+            },
+            "costUsd": 0.0002,
+            "finishReason": "tool-calls"
+          },
+          {
+            "index": 1,
+            "type": "tool_call",
+            "startedAt": 1798800000640,
+            "toolCallId": "call-1",
+            "toolName": "lookup_order",
+            "args": {
+              "orderId": "A-1042"
+            }
+          },
+          {
+            "index": 2,
+            "type": "tool_result",
+            "startedAt": 1798800000700,
+            "latencyMs": 60,
+            "toolCallId": "call-1",
+            "toolName": "lookup_order",
+            "result": {
+              "status": "shipped",
+              "eta": "2027-01-04"
+            }
+          },
+          {
+            "index": 3,
+            "type": "llm_call",
+            "model": "mock-support-model",
+            "startedAt": 1798800000760,
+            "latencyMs": 1070,
+            "usage": {
+              "inputTokens": 92,
+              "outputTokens": 46
+            },
+            "costUsd": 0.0002,
+            "finishReason": "stop",
+            "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+          },
+          {
+            "index": 4,
+            "type": "final",
+            "startedAt": 1798800001830,
+            "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+          }
+        ]
+      },
+      "baselines": {
+        "main": {
+          "schemaVersion": "1.0",
+          "id": "trace-support-001",
+          "agent": "support-agent",
+          "model": "mock-support-model",
+          "usage": {
+            "inputTokens": 212,
+            "outputTokens": 64
+          },
+          "costUsd": 0.0004,
+          "latencyMs": 1830,
+          "metadata": {
+            "suite": "support",
+            "scenario": "order-status"
+          },
+          "steps": [
+            {
+              "index": 0,
+              "type": "llm_call",
+              "startedAt": 1798800000000,
+              "latencyMs": 640,
+              "usage": {
+                "inputTokens": 120,
+                "outputTokens": 18
+              },
+              "costUsd": 0.0002,
+              "finishReason": "tool-calls"
+            },
+            {
+              "index": 1,
+              "type": "tool_call",
+              "startedAt": 1798800000640,
+              "toolCallId": "call-1",
+              "toolName": "lookup_order",
+              "args": {
+                "orderId": "A-1042"
+              }
+            },
+            {
+              "index": 2,
+              "type": "tool_result",
+              "startedAt": 1798800000700,
+              "latencyMs": 60,
+              "toolCallId": "call-1",
+              "toolName": "lookup_order",
+              "result": {
+                "status": "shipped",
+                "eta": "2027-01-04"
+              }
+            },
+            {
+              "index": 3,
+              "type": "llm_call",
+              "model": "mock-support-model",
+              "startedAt": 1798800000760,
+              "latencyMs": 1070,
+              "usage": {
+                "inputTokens": 92,
+                "outputTokens": 46
+              },
+              "costUsd": 0.0002,
+              "finishReason": "stop",
+              "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+            },
+            {
+              "index": 4,
+              "type": "final",
+              "startedAt": 1798800001830,
+              "outputText": "Order A-1042 has shipped and should arrive on 2027-01-04."
+            }
+          ]
+        }
+      },
+      "expect": {
+        "toolArgSchemas": {
+          "lookup_order": {
+            "type": "object",
+            "required": [
+              "orderId"
+            ],
+            "properties": {
+              "orderId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "expectedToolOrder": [
+          "lookup_order"
+        ],
+        "maxSteps": 8,
+        "tokenBudget": 500,
+        "forbiddenTools": [
+          "delete_account"
+        ]
+      }
+    }
+  ]
+}

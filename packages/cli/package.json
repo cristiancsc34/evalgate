@@ -11,9 +11,13 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "node ./bin/evalgate.mjs"
   },
   "dependencies": {
     "@evalgate/engine": "workspace:*"
+  },
+  "bin": {
+    "evalgate": "./bin/evalgate.mjs"
   }
 }
