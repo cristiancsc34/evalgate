@@ -1,8 +1,13 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   forbiddenToolsScorer,
   parseTrace,
+  replayTrace,
+  trajectorySignatures,
+  generateSuite,
+  findDemoAgent,
+  demoAgents,
   stepLimitScorer,
   tokenBudgetScorer,
   toolArgsSchemaScorer,
@@ -48,6 +53,11 @@ export interface CaseComparison {
   id: string;
   regressed: boolean;
   scorers: ScorerComparison[];
+  replay: {
+    steps: number;
+    cacheHits: number;
+    deterministic: boolean;
+  };
 }
 
 export interface CheckReport {
@@ -150,7 +160,20 @@ export function checkSuite(suite: Suite, baseline: string): CheckReport {
         details: current.details
       };
     });
-    return { id: suiteCase.id, regressed: scorers.some((s) => s.regressed), scorers };
+    const replay = replayTrace(suiteCase.trace);
+    const replayAgain = replayTrace(suiteCase.trace);
+    replayTrace(baselineTrace);
+    return {
+      id: suiteCase.id,
+      regressed: scorers.some((s) => s.regressed),
+      scorers,
+      replay: {
+        steps: replay.trajectory.length,
+        cacheHits: replay.cacheHits,
+        deterministic:
+          JSON.stringify(trajectorySignatures(replay)) === JSON.stringify(trajectorySignatures(replayAgain))
+      }
+    };
   });
   return { suite: suite.name, baseline, regressed: cases.some((c) => c.regressed), cases };
 }
@@ -159,6 +182,9 @@ export function formatReport(report: CheckReport): string {
   const lines = [`Suite ${report.suite} against baseline ${report.baseline}`];
   for (const suiteCase of report.cases) {
     lines.push(`${suiteCase.regressed ? "REGRESSION" : "ok"} ${suiteCase.id}`);
+    lines.push(
+      `  replay: ${suiteCase.replay.steps} steps, ${suiteCase.replay.cacheHits} cache hits, ${suiteCase.replay.deterministic ? "deterministic" : "nondeterministic"}`
+    );
     for (const scorer of suiteCase.scorers) {
       const status = scorer.regressed ? "regressed" : scorer.currentPassed ? "pass" : "fail (baseline also failed)";
       const details = scorer.details.length > 0 ? `: ${scorer.details.join("; ")}` : "";
@@ -176,10 +202,71 @@ export interface CliResult {
 
 const USAGE = "Usage: evalgate check --suite <suite.json> --baseline <name>";
 
+const GENERATE_USAGE =
+  "Usage: evalgate generate --agent <support|sql-analyst|travel-booking> --count <n> --seed <n> --out <suite.json>";
+
+function parseFlags(rest: readonly string[], usage: string): Map<string, string> | CliResult {
+  const flags = new Map<string, string>();
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i] as string;
+    if (!arg.startsWith("--")) {
+      return { exitCode: 2, output: `Unexpected argument ${arg}\n${usage}` };
+    }
+    const eq = arg.indexOf("=");
+    if (eq !== -1) {
+      flags.set(arg.slice(2, eq), arg.slice(eq + 1));
+    } else {
+      const value = rest[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        return { exitCode: 2, output: `Missing value for ${arg}\n${usage}` };
+      }
+      flags.set(arg.slice(2), value);
+      i++;
+    }
+  }
+  return flags;
+}
+
+function runGenerate(rest: readonly string[]): CliResult {
+  const parsed = parseFlags(rest, GENERATE_USAGE);
+  if (!(parsed instanceof Map)) {
+    return parsed;
+  }
+  if (parsed.has("llm")) {
+    return { exitCode: 2, output: "LLM scenario generation is disabled. Use the deterministic generator." };
+  }
+  const agent = parsed.get("agent");
+  const out = parsed.get("out");
+  if (agent === undefined || out === undefined) {
+    return { exitCode: 2, output: GENERATE_USAGE };
+  }
+  const count = parsed.has("count") ? Number(parsed.get("count")) : 20;
+  const seed = parsed.has("seed") ? Number(parsed.get("seed")) : 1;
+  try {
+    if (findDemoAgent(agent) === undefined) {
+      const names = demoAgents.map((item) => item.name).join(", ");
+      throw new Error(`Unknown demo agent "${agent}". Available agents: ${names}`);
+    }
+    const suite = generateSuite({ agent, count, seed });
+    const target = resolve(out);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, JSON.stringify(suite, null, 2) + "\n");
+    return {
+      exitCode: 0,
+      output: `Wrote ${suite.cases.length} scenarios for ${agent} (seed ${seed}) to ${out}`
+    };
+  } catch (error) {
+    return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export function runCli(argv: readonly string[]): CliResult {
   const [command, ...rest] = argv;
+  if (command === "generate") {
+    return runGenerate(rest);
+  }
   if (command !== "check") {
-    return { exitCode: 2, output: USAGE };
+    return { exitCode: 2, output: `${USAGE}\n${GENERATE_USAGE}` };
   }
   const flags = new Map<string, string>();
   for (let i = 0; i < rest.length; i++) {

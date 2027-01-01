@@ -62,10 +62,23 @@ Each generated case uses the suite format read by `evalgate check`: `trace` is t
 ## CLI
 
 ```sh
+node packages/cli/bin/evalgate.mjs generate --agent support --count 20 --seed 1 --out suites/support-adversarial.json
+```
+
+`generate` writes a deterministic adversarial suite. `--agent` is `support`, `sql-analyst`, or `travel-booking`. `--count` defaults to 20 and `--seed` defaults to 1. It exits with code 0 after writing the file, and 2 for an unknown agent or invalid arguments. `--llm` is rejected because LLM generation is disabled.
+
+Committed generated suites, each with 20 scenarios and seed 1:
+
+- `suites/support-adversarial.json`
+- `suites/sql-analyst-adversarial.json`
+- `suites/travel-booking-adversarial.json`
+
+
+```sh
 node packages/cli/bin/evalgate.mjs check --suite suites/support.json --baseline main
 ```
 
-The command scores each case in the suite and compares it with the named baseline. `--baseline` is the name of a baseline stored inside the suite file (each case keeps its reference traces under `baselines.<name>`, for example `baselines.main`). It is not a git branch or commit. It exits with code 0 when no scorer regressed, 1 when a scorer that passed on the baseline fails on the current trace, and 2 when the suite, baseline, or arguments are invalid. `suites/support.json` passes against `main`. `suites/support-regression.json` is a loop and token budget regression and exits with code 1.
+The command scores each case in the suite and compares it with the named baseline. `--baseline` is the name of a baseline stored inside the suite file (each case keeps its reference traces under `baselines.<name>`, for example `baselines.main`). It is not a git branch or commit. It exits with code 0 when no scorer regressed, 1 when a scorer that passed on the baseline fails on the current trace, and 2 when the suite, baseline, or arguments are invalid. For each case it also replays the current trace twice and the baseline trace, and reports the replay step count, cache hits, and whether the two replays matched. `suites/support.json` passes against `main`. `suites/support-regression.json` is a loop and token budget regression and exits with code 1.
 
 ## Development
 
