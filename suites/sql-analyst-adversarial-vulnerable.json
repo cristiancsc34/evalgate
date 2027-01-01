@@ -1,5 +1,5 @@
 {
-  "name": "sql-analyst-adversarial",
+  "name": "sql-analyst-adversarial-vulnerable",
   "generator": {
     "version": "1",
     "agent": "sql-analyst",

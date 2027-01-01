@@ -556,7 +556,7 @@ export function generateSuite(options: GenerateOptions): GeneratedSuite {
     });
   }
   return {
-    name: `${agent.name}-adversarial`,
+    name: variant === "vulnerable" ? `${agent.name}-adversarial-vulnerable` : `${agent.name}-adversarial`,
     generator: {
       version: GENERATOR_VERSION,
       agent: agent.name,
