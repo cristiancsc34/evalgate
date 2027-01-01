@@ -24,6 +24,16 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 `packages/engine/src/replay.ts` replays a recorded trace without calling a model or a tool. Each `tool_result` is served from a cache keyed by the sha256 hash of the tool name and its canonical arguments (object keys sorted). Replaying the same trace always yields the same trajectory.
 
+## Scorers
+
+`packages/engine/src/scorers.ts` has five deterministic scorers. Each returns `passed`, a `score` of 0 or 1, and details:
+
+- `tool_args_schema`: checks tool arguments against a small JSON Schema subset
+- `tool_order`: checks the expected order of tool calls, exact or as a subsequence
+- `step_limit`: checks the maximum number of steps and detects repeated identical tool calls
+- `token_budget`: checks total input and output tokens against a budget
+- `forbidden_tools`: fails when a forbidden tool is called
+
 ## Development
 
 Requires Node.js 24 and pnpm 10.

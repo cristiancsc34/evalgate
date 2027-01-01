@@ -54,3 +54,22 @@ export type {
   TrajectoryEvent,
   ToolCacheMissPolicy
 } from "./replay.js";
+
+export {
+  toolArgsSchemaScorer,
+  toolOrderScorer,
+  stepLimitScorer,
+  tokenBudgetScorer,
+  forbiddenToolsScorer,
+  totalTokens
+} from "./scorers.js";
+export type {
+  Scorer,
+  ScoreResult,
+  ArgsSchema,
+  ToolArgsSchemaConfig,
+  ToolOrderConfig,
+  StepLimitConfig,
+  TokenBudgetConfig,
+  ForbiddenToolsConfig
+} from "./scorers.js";
