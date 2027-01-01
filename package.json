@@ -13,7 +13,8 @@
     "demo:generate": "node packages/cli/bin/demo.mjs --write",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "build": "turbo run build"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

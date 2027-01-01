@@ -11,6 +11,20 @@
       "dependsOn": [
         "^typecheck"
       ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "out/**"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/suites/**"
+      ]
     }
   }
 }
