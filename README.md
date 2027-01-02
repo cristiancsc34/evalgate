@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cristiancsc34/evalgate@v0.1.0
+      - uses: cristiancsc34/evalgate@v0.1.1
         with:
           suite: suites/*.json
           baseline: main
@@ -264,7 +264,7 @@ When `fail-on-regression` is `false`, a regression still sets `exit-code` to `1`
 
 Public demo in a separate repository:
 
-- Example repository: [cristiancsc34/evalgate-example](https://github.com/cristiancsc34/evalgate-example), whose `main` passes the gate with `cristiancsc34/evalgate@v0.1.0`
+- Example repository: [cristiancsc34/evalgate-example](https://github.com/cristiancsc34/evalgate-example), whose `main` passes the gate with `cristiancsc34/evalgate@v0.1.1`
 - Demo pull request: [Demo: EvalGate blocks a regressing prompt change](https://github.com/cristiancsc34/evalgate-example/pull/1), left open with a failing check and the regression comment
 
 This repository also runs the local action on the safe and control suites in `.github/workflows/evalgate.yml`.
