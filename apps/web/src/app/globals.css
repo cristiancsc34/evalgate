@@ -306,3 +306,9 @@ blockquote { margin: 14px 0 16px; color: #3d4852; line-height: 1.65; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+
+.demo-video { background: #0b0f12; margin-bottom: 16px; }
+.demo-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.demo-links { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.demo-links p { max-width: 620px; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 10px; }

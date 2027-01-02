@@ -6,6 +6,8 @@ Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR
 
 **Live demo:** [https://evalgate-three.vercel.app](https://evalgate-three.vercel.app)
 
+**Demo video:** [evalgate-three.vercel.app/demo](https://evalgate-three.vercel.app/demo/) ([MP4 on the v1.0.0-demo release](https://github.com/cristiancsc34/evalgate/releases/download/v1.0.0-demo/evalgate-demo.mp4))
+
 ## Quick start
 
 Requires Node.js 24 and pnpm 10. No API key is needed.
@@ -215,6 +217,7 @@ python3 -m http.server 8000 --directory apps/web/out
 ```
 
 - `/generate`: adversarial generator. Pick a demo agent, strategy, seed, count, and variant (safe or vulnerable). The page generates the scenarios in the browser with the same engine as `evalgate generate`, shows the gate result and regressed scorers for each case, and shows the current or baseline trace step by step. The same seed produces the same suite as the CLI.
+- `/demo`: demo video player. It plays the walkthrough MP4 published on the [v1.0.0-demo release](https://github.com/cristiancsc34/evalgate/releases/tag/v1.0.0-demo).
 - `/patch`: A/B auto-patch. Pick a committed suite, see the rule-based candidate patches with arm A versus arm B results, per-scorer changes, and the recommended patch, and compare the current and patched trace of a sample case step by step. Patches are rule-based rewrites of deterministic mock traces. They do not edit a real agent's prompt or code.
 
 The build writes a static site to `apps/web/out`. For a Vercel deployment, use the root directory `apps/web` and the Next.js framework preset.

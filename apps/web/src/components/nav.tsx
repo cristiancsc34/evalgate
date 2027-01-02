@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, ListChecks, Route, WandSparkles, Wrench } from "lucide-react";
+import { CirclePlay, House, ListChecks, Route, WandSparkles, Wrench } from "lucide-react";
 
 const links = [
   { href: "/", label: "Overview", icon: House },
   { href: "/traces/", label: "Traces", icon: Route },
   { href: "/checks/", label: "Checks", icon: ListChecks },
   { href: "/generate/", label: "Generate", icon: WandSparkles },
-  { href: "/patch/", label: "Patch", icon: Wrench }
+  { href: "/patch/", label: "Patch", icon: Wrench },
+  { href: "/demo/", label: "Demo", icon: CirclePlay }
 ];
 
 export function Nav() {
