@@ -39,6 +39,7 @@ runs:
   steps:
     - uses: pnpm/action-setup@v4
       with:
+        version: 10.34.10
         dest: ${{ runner.temp }}/setup-pnpm-evalgate
     - uses: actions/setup-node@v4
       with:
