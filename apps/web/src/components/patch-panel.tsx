@@ -41,7 +41,7 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
   return (
     <>
       <section className="panel padded" aria-label="Patch settings">
-        <div className="toolbar">
+        <div className="toolbar settings-toolbar">
           <label>
             Suite
             <select value={suite.id} onChange={(e) => { setSuiteId(e.target.value); setChosen(undefined); }}>
@@ -55,7 +55,7 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
         </p>
       </section>
 
-      <div className="stats">
+      <div className="stats browser-stats">
         <div><span>Arm A cases with regressions</span><strong>{report.armA.regressedCases} of {suite.cases.length}</strong><small>pass rate {pct(report.armA.passRate)}, exit code {report.armA.exitCode}</small></div>
         <div><span>Recommended patch</span><strong className="mono">{report.recommended}</strong></div>
         <div><span>Selected arm B</span><strong>{selected.armB.regressedCases} of {suite.cases.length}</strong><small>pass rate {pct(selected.armB.passRate)}, exit code {selected.armB.exitCode}</small></div>
@@ -65,7 +65,7 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
       <section className="panel" aria-label="Candidate patches">
         <div className="panel-heading"><h2>Candidate patches: arm A vs arm B</h2></div>
         <div className="table-wrap">
-          <table>
+          <table className="patch-table">
             <thead>
               <tr><th>Patch</th><th>Rule</th><th className="num">Arm B regressions</th><th className="num">Pass rate delta</th><th>Scorer deltas</th><th className="num">Fixed</th></tr>
             </thead>
@@ -78,13 +78,13 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
                     </button>
                     {c.patch.id === report.recommended && <span className="badge pass"> recommended</span>}
                   </td>
-                  <td className="small">{c.patch.rule}</td>
+                  <td className="small patch-rule">{c.patch.rule}</td>
                   <td className="num">{c.armB.regressedCases}</td>
                   <td className="num">{c.passRateDelta >= 0 ? "+" : ""}{pct(c.passRateDelta)}</td>
-                  <td className="small">
+                  <td className="small scorer-deltas">
                     {Object.entries(c.scorerDeltas).length === 0
                       ? "none"
-                      : Object.entries(c.scorerDeltas).map(([scorer, delta]) => <div key={scorer}><code>{scorer}</code> {signed(delta)}</div>)}
+                      : Object.entries(c.scorerDeltas).map(([scorer, delta]) => <div key={scorer} className="scorer-delta"><code>{scorer}</code> <span>{signed(delta)}</span></div>)}
                   </td>
                   <td className="num">{c.fixedCases.length}</td>
                 </tr>
@@ -99,7 +99,7 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
           <div className="section-heading">
             <h2>Case {sample.id}: arm A vs arm B with {selected.patch.id}</h2>
           </div>
-          <div className="comparison-grid">
+          <div className="comparison-grid patch-comparison">
             <StepList trace={sample.trace} label="Arm A: current steps" />
             <StepList trace={patched} label="Arm B: patched steps" />
           </div>

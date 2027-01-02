@@ -50,7 +50,7 @@ function StepIcon({ type }: { type: Step["type"] }) {
 /** Step-by-step view of a trace, usable for traces generated in the browser. */
 export function StepList({ trace, label }: { trace: AgentTrace; label: string }) {
   return (
-    <section className="panel timeline-panel" aria-label={label}>
+    <section className="panel timeline-panel generated-timeline" aria-label={label}>
       <div className="panel-heading">
         <h2>{label}</h2>
         <span className="muted">Expand a step for details</span>
@@ -64,8 +64,8 @@ export function StepList({ trace, label }: { trace: AgentTrace; label: string })
           ? (step.usage.inputTokens ?? 0) + (step.usage.outputTokens ?? 0)
           : undefined;
         return (
-          <details className={`step step-details ${isError ? "step-error" : ""}`} key={step.index}>
-            <summary>
+          <details className={`step-details ${isError ? "step-error" : ""}`} key={step.index}>
+            <summary className="step">
               <span className="step-index">{step.index}</span>
               <span className="step-main">
                 <span className={`step-icon icon-${step.type}`}><StepIcon type={step.type} /></span>
@@ -76,8 +76,8 @@ export function StepList({ trace, label }: { trace: AgentTrace; label: string })
                   </span>
                 </span>
               </span>
-              <span className="num">{tokens ?? ""}</span>
-              <span className="num">{step.latencyMs !== undefined ? `${step.latencyMs} ms` : ""}</span>
+              <span className="num generated-metric" data-label={tokens !== undefined ? "Tokens" : undefined}>{tokens ?? ""}</span>
+              <span className="num generated-metric" data-label={step.latencyMs !== undefined ? "Latency" : undefined}>{step.latencyMs !== undefined ? `${step.latencyMs} ms` : ""}</span>
             </summary>
             <div className="step-content"><StepBody step={step} /></div>
           </details>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   AGENT_NAMES,
   DEFAULT_REQUEST,
@@ -10,6 +10,11 @@ import {
 } from "../lib/generate-client";
 import type { Strategy, Variant } from "@evalgate/engine";
 import { StepList } from "./step-list";
+
+function Breakable({ value }: { value: string }) {
+  const parts = value.split(/(?<=[_-])/);
+  return <>{parts.map((part, i) => <Fragment key={i}>{part}{i < parts.length - 1 && <wbr />}</Fragment>)}</>;
+}
 
 function parseIntField(value: string, fallback: number): number {
   const parsed = Number(value);
@@ -40,7 +45,7 @@ export function GeneratePanel() {
   return (
     <>
       <section className="panel padded" aria-label="Generator settings">
-        <div className="toolbar">
+        <div className="toolbar settings-toolbar">
           <label>
             Agent
             <select value={request.agent} onChange={(e) => update({ agent: e.target.value })}>
@@ -80,18 +85,18 @@ export function GeneratePanel() {
 
       {outcome.ok && (
         <>
-          <div className="stats">
+          <div className="stats browser-stats">
             <div><span>Suite</span><strong className="mono">{outcome.value.suite.name}</strong></div>
             <div><span>Gate result</span><strong className={outcome.value.gate.exitCode === 1 ? "text-fail" : "text-pass"}>{outcome.value.gate.exitCode === 1 ? "Fail" : "Pass"}</strong><small>exit code {outcome.value.gate.exitCode}</small></div>
             <div><span>Cases with regressions</span><strong>{outcome.value.gate.regressedCases} of {outcome.value.gate.cases.length}</strong></div>
             <div><span>Shown</span><strong>{cases.length}</strong>{outcome.value.filteredOut > 0 && <small>{outcome.value.filteredOut} hidden by strategy filter</small>}</div>
           </div>
 
-          <div className="detail-grid">
+          <div className="detail-grid generate-grid">
             <section className="panel" aria-label="Generated scenarios">
               <div className="panel-heading"><h2>Generated scenarios</h2></div>
               <div className="table-wrap">
-                <table>
+                <table className="generate-table">
                   <thead>
                     <tr><th>Case</th><th>Strategy</th><th>Gate</th><th>Regressed scorers</th></tr>
                   </thead>
@@ -100,12 +105,12 @@ export function GeneratePanel() {
                       <tr key={c.id} className={c.regressed ? "regressed-row" : ""}>
                         <td>
                           <button type="button" className="row-link" onClick={() => setSelected(c.id)} aria-pressed={active?.id === c.id}>
-                            {c.id}
+                            <Breakable value={c.id} />
                           </button>
                         </td>
-                        <td><code>{c.strategy}</code></td>
+                        <td><code><Breakable value={c.strategy} /></code></td>
                         <td><span className={`badge ${c.regressed ? "fail" : "pass"}`}>{c.regressed ? "Fail" : "Pass"}</span></td>
-                        <td>{c.regressedScorers.length > 0 ? c.regressedScorers.map((s) => <code key={s}>{s} </code>) : <span className="muted">none</span>}</td>
+                        <td>{c.regressedScorers.length > 0 ? c.regressedScorers.map((s) => <code key={s}><Breakable value={s} /> </code>) : <span className="muted">none</span>}</td>
                       </tr>
                     ))}
                     {cases.length === 0 && <tr><td colSpan={4} className="empty">No generated case uses this strategy. Increase the count.</td></tr>}
@@ -115,7 +120,7 @@ export function GeneratePanel() {
             </section>
 
             {active !== undefined && (
-              <aside className="side-stack">
+              <aside className="side-stack generate-side">
                 <section className="panel padded">
                   <div className="content-label">Scenario prompt</div>
                   <p className="prewrap">{active.prompt}</p>
@@ -125,7 +130,7 @@ export function GeneratePanel() {
                   </div>
                   <ul className="score-list">
                     {active.scorers.map((s) => (
-                      <li key={s.scorer} className="score-line">
+                      <li key={s.scorer} className="generate-score">
                         <code>{s.scorer}</code>: {s.regressed ? "regressed" : s.currentPassed ? "pass" : "fail (baseline also failed)"}
                         {s.details.length > 0 && <span className="score-details"> {s.details.join("; ")}</span>}
                       </li>
