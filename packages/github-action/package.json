@@ -1,0 +1,19 @@
+{
+  "name": "@evalgate/github-action",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "GitHub Action that runs evalgate check on pull requests and blocks regressions.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@evalgate/cli": "workspace:*"
+  }
+}

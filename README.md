@@ -2,7 +2,7 @@
 
 Reliability CI for TypeScript agents: capture, replay, step-level diff, and a PR gate.
 
-**Status:** work in progress, MACHINE AGE hackathon
+**Status:** CLI gate, adversarial generator, A/B auto-patch, web dashboard, and GitHub Action
 
 **Live demo:** [https://evalgate-three.vercel.app](https://evalgate-three.vercel.app)
 
@@ -29,6 +29,8 @@ flowchart LR
     Scorers --> Gate["CLI gate<br/>evalgate check"]
     Gate --> Pass["Exit 0<br/>no regression"]
     Gate --> Fail["Exit 1<br/>regression detected"]
+    Gate --> Action["GitHub Action<br/>packages/github-action<br/>PR gate and sticky comment"]
+    Action --> Block["Blocks pull requests<br/>that regress"]
     CI["GitHub Actions CI<br/>typecheck, lint, test, build"] -. verifies .-> SDK
     CI -. verifies .-> Gen
     CI -. verifies .-> Gate
@@ -41,6 +43,7 @@ flowchart LR
 | `packages/sdk` | Captures AI SDK model and tool steps into an AgentTrace |
 | `packages/engine` | Trace contract, deterministic replay, and step comparison |
 | `packages/cli` | Command-line regression gate (`evalgate check`) |
+| `packages/github-action` | Reusable GitHub Action that runs `evalgate check` on pull requests |
 | `apps/web` | Next.js dashboard for traces and regression checks |
 
 ## Trace contract
@@ -215,6 +218,56 @@ python3 -m http.server 8000 --directory apps/web/out
 - `/patch`: A/B auto-patch. Pick a committed suite, see the rule-based candidate patches with arm A versus arm B results, per-scorer changes, and the recommended patch, and compare the current and patched trace of a sample case step by step. Patches are rule-based rewrites of deterministic mock traces. They do not edit a real agent's prompt or code.
 
 The build writes a static site to `apps/web/out`. For a Vercel deployment, use the root directory `apps/web` and the Next.js framework preset.
+
+## GitHub Action
+
+The action at the repository root runs `evalgate check` on one or more suites. On a pull request it posts or updates a single sticky comment with a table of per-suite results and the scorer regressions. It fails the job with exit code 1 when a regression is detected and with exit code 2 when a suite, baseline, or input is invalid, the same as the CLI.
+
+```yaml
+name: EvalGate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cristiancsc34/evalgate@v0.1.0
+        with:
+          suite: suites/*.json
+          baseline: main
+          comment: true
+          fail-on-regression: true
+```
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `suite` | required | Suite path, comma or newline separated paths, or a glob such as `suites/*.json` |
+| `baseline` | `main` | Name of the baseline stored in the suite files, not a git branch |
+| `comment` | `true` | Post or update the sticky pull request comment |
+| `fail-on-regression` | `true` | Fail the job when a regression is detected |
+| `github-token` | `${{ github.token }}` | Token used to comment. The workflow needs `pull-requests: write` |
+
+| Output | Description |
+| --- | --- |
+| `exit-code` | `0` when no suite regressed, `1` on regression, `2` on invalid input |
+| `regressions` | Number of cases with at least one scorer regression |
+| `pass-rate` | Percentage of cases without a regression |
+
+When `fail-on-regression` is `false`, a regression still sets `exit-code` to `1` but the job continues. Invalid input always fails the job with exit code 2. The action is a composite action: it installs the workspace packages from the tagged commit with pnpm and runs the TypeScript sources on Node.js 24, so no bundle is committed.
+
+Public demo in a separate repository:
+
+- Example repository: [cristiancsc34/evalgate-example](https://github.com/cristiancsc34/evalgate-example), whose `main` passes the gate with `cristiancsc34/evalgate@v0.1.0`
+- Demo pull request: [Demo: EvalGate blocks a regressing prompt change](https://github.com/cristiancsc34/evalgate-example/pull/1), left open with a failing check and the regression comment
+
+This repository also runs the local action on the safe and control suites in `.github/workflows/evalgate.yml`.
 
 ## Development
 

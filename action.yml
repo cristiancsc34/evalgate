@@ -1,0 +1,57 @@
+name: "EvalGate"
+description: "Runs evalgate check on pull requests, comments a regression table, and blocks PRs that regress."
+author: "Cristian Crispim"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  suite:
+    description: "Suite path, comma or newline separated paths, or a glob such as suites/*.json, relative to the repository root."
+    required: true
+  baseline:
+    description: "Name of the baseline stored in the suite files."
+    required: false
+    default: "main"
+  comment:
+    description: "Post or update a single sticky comment on the pull request. Needs pull-requests: write."
+    required: false
+    default: "true"
+  fail-on-regression:
+    description: "Fail the job with exit code 1 when a regression is detected."
+    required: false
+    default: "true"
+  github-token:
+    description: "Token used to comment on the pull request."
+    required: false
+    default: ${{ github.token }}
+outputs:
+  exit-code:
+    description: "0 when no suite regressed, 1 on regression, 2 on invalid input."
+    value: ${{ steps.evalgate.outputs.exit-code }}
+  regressions:
+    description: "Number of cases with at least one scorer regression."
+    value: ${{ steps.evalgate.outputs.regressions }}
+  pass-rate:
+    description: "Percentage of cases without a regression."
+    value: ${{ steps.evalgate.outputs.pass-rate }}
+runs:
+  using: "composite"
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        dest: ${{ runner.temp }}/setup-pnpm-evalgate
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - id: evalgate
+      shell: bash
+      env:
+        EVALGATE_SUITE: ${{ inputs.suite }}
+        EVALGATE_BASELINE: ${{ inputs.baseline }}
+        EVALGATE_COMMENT: ${{ inputs.comment }}
+        EVALGATE_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        EVALGATE_TOKEN: ${{ inputs.github-token }}
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        pnpm install --frozen-lockfile --ignore-scripts --filter "@evalgate/github-action..."
+        node packages/github-action/run.mjs

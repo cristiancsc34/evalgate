@@ -1,0 +1,23 @@
+name: EvalGate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: EvalGate check
+        uses: ./
+        with:
+          suite: |
+            suites/support.json
+            suites/support-prompt-control.json
+          baseline: main
