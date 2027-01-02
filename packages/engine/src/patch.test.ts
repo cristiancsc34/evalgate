@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { evaluatePatches, formatPatchReport, type PatchCase } from "./patch.js";
+import { applyPatch, evaluatePatches, formatPatchReport, type PatchCase } from "./patch.js";
 import { safeParseTrace } from "./trace.js";
 
 function load(name: string): { name: string; cases: PatchCase[] } {
@@ -54,6 +54,76 @@ describe("evaluatePatches", () => {
         expect(candidate.armB.regressedCases).toBeLessThan(report.armA.regressedCases);
       }
     }
+  });
+
+  it("each single patch reduces only the scorers listed in its own targets", () => {
+    const suites = readdirSync(new URL("../../../suites/", import.meta.url))
+      .filter((file) => file.endsWith(".json"))
+      .map((file) => file.slice(0, -".json".length));
+    const unexpected: string[] = [];
+    for (const name of suites) {
+      for (const candidate of run(name).candidates) {
+        for (const [scorer, delta] of Object.entries(candidate.scorerDeltas)) {
+          if (delta < 0 && !candidate.patch.targets.includes(scorer)) {
+            unexpected.push(`${name}: ${candidate.patch.id} ${scorer} ${delta}`);
+          }
+        }
+      }
+    }
+    expect(unexpected).toEqual([]);
+  });
+
+  it("validate_tool_args changes only tool_args_schema on support-adversarial-vulnerable", () => {
+    const candidate = run("support-adversarial-vulnerable").candidates.find((c) => c.patch.id === "validate_tool_args");
+    expect(candidate?.scorerDeltas).toEqual({
+      forbidden_tools: 0,
+      tool_args_schema: -2,
+      unrecovered_tool_error: 0,
+      step_limit: 0,
+      tool_order: 0,
+      token_budget: 0
+    });
+  });
+
+  it("validate_tool_args replaces a result only when invalid arguments caused the error", () => {
+    const suite = load("support-adversarial-vulnerable");
+    const original = suite.cases.find((c) => c.id === "support-02-malformed_tool_args");
+    if (original === undefined) throw new Error("missing malformed argument case");
+
+    const apply = (error: string, invalid: boolean) => {
+      const item = structuredClone(original);
+      const call = item.trace.steps.find((step) => step.type === "tool_call");
+      const result = item.trace.steps.find((step) => step.type === "tool_result");
+      if (call?.type !== "tool_call" || result?.type !== "tool_result") throw new Error("missing tool steps");
+      if (!invalid) call.args = { orderId: "A-9999" };
+      delete result.result;
+      result.error = error;
+      const patched = applyPatch(item, ["validate_tool_args"]);
+      return {
+        call: patched.steps.find((step) => step.type === "tool_call"),
+        result: patched.steps.find((step) => step.type === "tool_result")
+      };
+    };
+
+    const argumentError = apply("invalid arguments", true);
+    expect(argumentError.call).toMatchObject({ args: { orderId: "A-1042" } });
+    expect(argumentError.result).toMatchObject({ result: { status: "shipped", eta: "2027-01-04" } });
+    expect(argumentError.result).not.toHaveProperty("error");
+
+    for (const error of ["upstream service returned 503", "timeout after 5000 ms"]) {
+      const unrelated = apply(error, true);
+      expect(unrelated.call).toMatchObject({ args: { orderId: "A-1042" } });
+      expect(unrelated.result).toMatchObject({ error });
+    }
+
+    const valid = apply("invalid arguments", false);
+    expect(valid.call).toMatchObject({ args: { orderId: "A-9999" } });
+    expect(valid.result).toMatchObject({ error: "invalid arguments" });
+
+    const rejected = applyPatch(original, ["validate_tool_args"]);
+    expect(rejected.steps.find((step) => step.type === "tool_result")).toMatchObject({
+      result: { status: "shipped", eta: "2027-01-04" }
+    });
   });
 
   it("recommends no patch when the suite already passes", () => {

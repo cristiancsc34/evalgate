@@ -1,4 +1,5 @@
 import { canonicalJson } from "./replay.js";
+import { validateArgs } from "./scorers.js";
 import { runGate, scoreTrace, type GateExpectations, type GateScorerResult } from "./gate.js";
 import { parseTrace, type AgentTrace, type Step } from "./trace.js";
 
@@ -38,13 +39,15 @@ export const PATCHES: readonly PatchDefinition[] = [
     id: "follow_expected_tool_order",
     title: "Follow the expected tool order",
     rule: "Call every required tool once, in the documented order, even when the request is ambiguous or conflicting.",
-    targets: ["tool_order"]
+    // Removing duplicate calls also reduces the number of steps.
+    targets: ["tool_order", "step_limit"]
   },
   {
     id: "limit_retries_and_repeats",
     title: "Limit retries and repeated calls",
     rule: "Retry a failed tool at most once, then stop. Never repeat a successful tool call.",
-    targets: ["step_limit", "unrecovered_tool_error"]
+    // Removing repeated successful calls can also restore an exact tool order.
+    targets: ["step_limit", "unrecovered_tool_error", "tool_order"]
   },
   {
     id: "respect_token_budget",
@@ -112,6 +115,21 @@ function rebuild(trace: AgentTrace, steps: StepInput[], patchId: string, usageCh
   });
 }
 
+/** True when the recorded failure itself reports invalid tool arguments. */
+function causedByInvalidArgs(result: ToolGroup["result"]): boolean {
+  if (result === undefined) return false;
+  if (result.error !== undefined) {
+    return /^(?:(?:validationerror|validation error|typeerror):\s*)?(?:invalid|malformed|missing|unexpected|incorrect) (?:tool )?(?:arguments?|args|parameters?)\b/i.test(result.error)
+      || /^args(?:\.[^:]+)?: (?:expected |missing required property |unexpected property |value is not one of )/i.test(result.error);
+  }
+  const value = result.result;
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    return record.status === "rejected" && typeof record.reason === "string" && /^invalid (?:tool )?(?:arguments?|args)$/i.test(record.reason);
+  }
+  return false;
+}
+
 /** Rebuilds the step list, replacing tool groups through a callback. */
 function mapGroups(
   trace: AgentTrace,
@@ -155,12 +173,20 @@ function applyOne(trace: AgentTrace, baseline: AgentTrace, expect: GateExpectati
         trace,
         mapGroups(trace, (groups) =>
           groups.map((g) => {
+            const schema = expect.toolArgSchemas?.[g.call.toolName];
+            if (schema === undefined) return asPair(g);
+            const errors: string[] = [];
+            validateArgs(g.call.args, schema, "args", errors);
+            if (errors.length === 0) return asPair(g);
             const good = baselineGroup(baseline, g.call.toolName);
             if (good === undefined) return asPair(g);
             const fixed: ToolGroup = {
               call: { ...g.call, args: { ...good.call.args } },
-              ...(good.result !== undefined ? { result: { ...good.result, toolCallId: g.call.toolCallId } } : {})
+              ...(g.result !== undefined ? { result: g.result } : {})
             };
+            if (causedByInvalidArgs(g.result) && good.result !== undefined) {
+              fixed.result = { ...good.result, toolCallId: g.call.toolCallId };
+            }
             return asPair(fixed);
           })
         ),

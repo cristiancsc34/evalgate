@@ -43,7 +43,7 @@ function typeOf(value: unknown): string {
   return typeof value;
 }
 
-function validateArgs(value: unknown, schema: ArgsSchema, path: string, errors: string[]): void {
+export function validateArgs(value: unknown, schema: ArgsSchema, path: string, errors: string[]): void {
   if (schema.type !== undefined) {
     const actual = typeOf(value);
     const ok = actual === schema.type || (schema.type === "number" && actual === "integer");
