@@ -50,7 +50,7 @@ export function PatchPanel({ suites }: { suites: PatchSuiteInput[] }) {
           </label>
         </div>
         <p className="panel-note">
-          Patches are rule-based prompt and policy rules applied to deterministic mock traces. No LLM is used.
+          No LLM is used.
           Arm A is the current trace. Arm B is the same trace after the patch. Both arms use the same scorers and the main baseline.
         </p>
       </section>

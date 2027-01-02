@@ -23,6 +23,9 @@ export default function PatchPage() {
         title="A/B auto-patch"
         description={`Propose rule-based patches for a suite, apply them to the current traces, and compare arm A with arm B against the ${BASELINE} baseline.`}
       />
+      <div className="panel padded patch-disclosure" role="note">
+        Patches are rule-based rewrites of deterministic mock traces. They do not edit a real agent&apos;s prompt or code.
+      </div>
       <PatchPanel suites={suites} />
     </>
   );

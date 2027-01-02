@@ -87,6 +87,7 @@ p.lede { display: block; }
 .panel-heading > .muted { font-size: 12px; }
 .panel-note, .note { color: var(--muted); font-size: 12px; }
 .panel-note { padding: 12px 18px; }
+.patch-disclosure { margin-bottom: 20px; padding: 12px 18px; border-left: 4px solid var(--accent); color: var(--text); font-size: 14px; font-weight: 550; }
 .note { margin-top: 12px; }
 .panel-bottom { padding: 13px 18px; }
 

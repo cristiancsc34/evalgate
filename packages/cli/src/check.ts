@@ -330,7 +330,9 @@ function runPatch(rest: readonly string[]): CliResult {
       };
     });
     const report = evaluatePatches({ name: suite.name, baseline, cases });
-    return { exitCode: 0, output: formatPatchReport(report) };
+    const recommended = [...report.candidates, report.combined].find((c) => c.patch.id === report.recommended);
+    const passed = report.armA.regressedCases === 0 || (recommended !== undefined && recommended.armB.regressedCases === 0);
+    return { exitCode: passed ? 0 : 1, output: formatPatchReport(report) };
   } catch (error) {
     return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
   }
