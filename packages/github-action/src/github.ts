@@ -29,6 +29,23 @@ export function findPullRequest(env: Env): PullRequestTarget | undefined {
   return { owner, repo, number };
 }
 
+/** Returns the commit to show in the comment. Pull request runs use the PR head instead of the temporary merge commit. */
+export function findCommit(env: Env): string | undefined {
+  const eventName = env.GITHUB_EVENT_NAME ?? "";
+  if ((eventName === "pull_request" || eventName === "pull_request_target") && env.GITHUB_EVENT_PATH) {
+    try {
+      const payload = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) as { pull_request?: { head?: { sha?: unknown } } } | null;
+      const sha = payload?.pull_request?.head?.sha;
+      if (typeof sha === "string" && sha.trim() !== "") {
+        return sha;
+      }
+    } catch {
+      // Fall back to GITHUB_SHA when the event payload cannot be read.
+    }
+  }
+  return env.GITHUB_SHA || undefined;
+}
+
 interface IssueComment {
   id: number;
   body?: string;

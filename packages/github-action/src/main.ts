@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { renderComment, renderErrorComment, type CommentContext } from "./comment.js";
-import { findPullRequest, upsertStickyComment } from "./github.js";
+import { findCommit, findPullRequest, upsertStickyComment } from "./github.js";
 import { InputError, parseInputs } from "./inputs.js";
 import { runSuites, type GateSummary } from "./report.js";
 import { resolveSuites } from "./suites.js";
@@ -24,12 +24,13 @@ function summaryText(summary: GateSummary): string {
 /** Entry point of the action. Returns the process exit code. */
 export async function main(env: Env): Promise<number> {
   const workspace = env.GITHUB_WORKSPACE ?? process.cwd();
+  const commit = findCommit(env);
   const context: CommentContext = {
     baseline: (env.EVALGATE_BASELINE ?? "").trim() || "main",
     ...(env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
       ? { runUrl: env.GITHUB_SERVER_URL + "/" + env.GITHUB_REPOSITORY + "/actions/runs/" + env.GITHUB_RUN_ID }
       : {}),
-    ...(env.GITHUB_SHA ? { commit: env.GITHUB_SHA } : {})
+    ...(commit !== undefined ? { commit } : {})
   };
 
   let commentEnabled = false;

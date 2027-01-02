@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: cristiancsc34/evalgate@v0.1.1
+      - uses: cristiancsc34/evalgate@v0.1.2
         with:
           suite: suites/*.json
           baseline: main
@@ -262,9 +262,11 @@ jobs:
 
 When `fail-on-regression` is `false`, a regression still sets `exit-code` to `1` but the job continues. Invalid input always fails the job with exit code 2. The action is a composite action: it installs the workspace packages from the tagged commit with pnpm and runs the TypeScript sources on Node.js 24, so no bundle is committed.
 
+Pull requests from forks get a read-only GITHUB_TOKEN, so EvalGate cannot post a comment on them. The action logs a warning, but the gate result still applies and the job still fails on a regression.
+
 Public demo in a separate repository:
 
-- Example repository: [cristiancsc34/evalgate-example](https://github.com/cristiancsc34/evalgate-example), whose `main` passes the gate with `cristiancsc34/evalgate@v0.1.1`
+- Example repository: [cristiancsc34/evalgate-example](https://github.com/cristiancsc34/evalgate-example), whose `main` passes the gate with `cristiancsc34/evalgate@v0.1.2`
 - Demo pull request: [Demo: EvalGate blocks a regressing prompt change](https://github.com/cristiancsc34/evalgate-example/pull/1), left open with a failing check and the regression comment
 
 This repository also runs the local action on the safe and control suites in `.github/workflows/evalgate.yml`.

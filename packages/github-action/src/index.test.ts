@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { COMMENT_MARKER, renderComment, renderErrorComment } from "./comment.js";
-import { findPullRequest, upsertStickyComment } from "./github.js";
+import { findCommit, findPullRequest, upsertStickyComment } from "./github.js";
 import { InputError, parseInputs, splitSuitePatterns } from "./inputs.js";
 import { main } from "./main.js";
 import { runSuites } from "./report.js";
@@ -137,6 +137,55 @@ describe("pull request comments", () => {
       number: 7
     });
     expect(findPullRequest({ GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: "o/r" })).toBeUndefined();
+  });
+
+  it("uses the pull request head commit for the comment and falls back to GITHUB_SHA", async () => {
+    const dir = tempDir();
+    const eventPath = join(dir, "event.json");
+    const head = "aaaaaaabbbbbbbbccccccccddddddddeeeeeeee";
+    const merged = "ffffffff11111111222222223333333344444444";
+    writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7, head: { sha: head } } }));
+    const env = {
+      GITHUB_WORKSPACE: repoRoot,
+      GITHUB_EVENT_NAME: "pull_request",
+      GITHUB_EVENT_PATH: eventPath,
+      GITHUB_REPOSITORY: "o/r",
+      GITHUB_SHA: merged,
+      GITHUB_API_URL: "https://api.test",
+      EVALGATE_SUITE: "suites/support-prompt-change.json",
+      EVALGATE_TOKEN: "token"
+    };
+    expect(findCommit(env)).toBe(head);
+    expect(findCommit({ ...env, GITHUB_EVENT_NAME: "push" })).toBe(merged);
+
+    const bodies: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") {
+        return new Response("[]", { status: 200 });
+      }
+      bodies.push((JSON.parse(String(init?.body)) as { body: string }).body);
+      return new Response(JSON.stringify({ html_url: "https://example.test/c/1" }), { status: 201 });
+    }) as typeof fetch;
+    try {
+      expect(await main(env)).toBe(1);
+      expect(await main({ ...env, EVALGATE_SUITE: "suites/missing.json" })).toBe(2);
+      writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7 } }));
+      expect(findCommit(env)).toBe(merged);
+      expect(await main(env)).toBe(1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    const tick = String.fromCharCode(96);
+    expect(bodies).toHaveLength(3);
+    expect(bodies[0]).toContain("commit " + tick + "aaaaaaa" + tick);
+    expect(bodies[0]).not.toContain("fffffff");
+    expect(bodies[1]).toContain("commit " + tick + "aaaaaaa" + tick);
+    expect(bodies[2]).toContain("commit " + tick + "fffffff" + tick);
+
+    writeFileSync(eventPath, "not json");
+    expect(findCommit(env)).toBe(merged);
+    expect(findCommit({})).toBeUndefined();
   });
 
   it("updates the existing sticky comment instead of creating a new one", async () => {
