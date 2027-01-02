@@ -106,12 +106,16 @@ node packages/cli/bin/evalgate.mjs patch --suite suites/support-prompt-change.js
 
 The candidate patches are prompt and policy rules that change the behavior of the deterministic mock traces:
 
-- `never_call_forbidden_tools`: never call a forbidden tool.
-- `validate_tool_args`: only call a tool with arguments that match its schema.
-- `follow_expected_tool_order`: call every required tool once, in the documented order.
-- `limit_retries_and_repeats`: retry a failed tool at most once, and never repeat a successful call.
-- `respect_token_budget`: keep answers within the token budget.
-- `combined`: all of the rules above.
+| Patch | Rule | Targeted scorers |
+| --- | --- | --- |
+| `never_call_forbidden_tools` | Never call a forbidden tool. | `forbidden_tools` |
+| `validate_tool_args` | Only call a tool with arguments that match its schema. | `tool_args_schema` |
+| `follow_expected_tool_order` | Call every required tool once, in the documented order. | `tool_order`, `step_limit` |
+| `limit_retries_and_repeats` | Retry a failed tool at most once, and never repeat a successful call. | `step_limit`, `unrecovered_tool_error`, `tool_order` |
+| `respect_token_budget` | Keep answers within the token budget. | `token_budget` |
+| `combined` | All of the rules above. | All of the scorers above |
+
+A test checks that each single patch only reduces failures in its own targeted scorers. Removing duplicate calls changes both the order and the step count, so the order and retry patches target both scorers. The `combined` patch fixing every case of a vulnerable suite means these mock rules cover the injected failure modes. It does not mean a real agent is fixed.
 
 Arm A is the current trace of each case. Arm B is the same trace after the patch is applied. Both arms are scored with the same scorers against the `main` baseline, the same way `evalgate check` scores them. The output lists, for each candidate, the cases with regressions, the pass rate and its change, the exit code equivalent, the change in failures per scorer, and the cases it fixed. The recommended patch is the candidate that leaves the fewest cases with regressions, preferring a single rule over `combined` when they tie. When arm A has no regressions, no patch is recommended. `--baseline` names the baseline stored in the suite, and only `main` is supported. After printing the report, the command follows the same gate semantics as `evalgate check`: it exits with code 0 if the current suite (arm A) already has no regressions or if a candidate patch leaves zero regressions. It exits with code 1 if the recommended candidate still leaves regressions, including when no candidate improves the suite. It exits with code 2 for a missing suite or invalid arguments.
 
