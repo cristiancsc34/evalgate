@@ -16,6 +16,9 @@ import {
   type AgentTrace,
   type ArgsSchema,
   VARIANTS,
+  evaluatePatches,
+  formatPatchReport,
+  type PatchCase,
   type ScoreResult,
   type Variant
 } from "@evalgate/engine";
@@ -304,10 +307,42 @@ function runGenerate(rest: readonly string[]): CliResult {
   }
 }
 
+
+const PATCH_USAGE = "Usage: evalgate patch --suite <suite.json> --baseline <name>";
+
+function runPatch(rest: readonly string[]): CliResult {
+  const parsed = parseFlags(rest, PATCH_USAGE);
+  if (!(parsed instanceof Map)) return parsed;
+  const suitePath = parsed.get("suite");
+  const baseline = parsed.get("baseline");
+  if (suitePath === undefined || baseline === undefined) return { exitCode: 2, output: PATCH_USAGE };
+  try {
+    const suite = loadSuite(suitePath);
+    const cases: PatchCase[] = suite.cases.map((c) => {
+      const base = c.baselines[baseline];
+      if (base === undefined) throw new Error(`Case "${c.id}" has no baseline named "${baseline}"`);
+      return {
+        id: c.id,
+        ...(c.strategy !== undefined ? { strategy: c.strategy } : {}),
+        trace: c.trace,
+        baseline: base,
+        ...(c.expect !== undefined ? { expect: c.expect } : {})
+      };
+    });
+    const report = evaluatePatches({ name: suite.name, baseline, cases });
+    return { exitCode: 0, output: formatPatchReport(report) };
+  } catch (error) {
+    return { exitCode: 2, output: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export function runCli(argv: readonly string[]): CliResult {
   const [command, ...rest] = argv;
   if (command === "generate") {
     return runGenerate(rest);
+  }
+  if (command === "patch") {
+    return runPatch(rest);
   }
   if (command !== "check") {
     return { exitCode: 2, output: `${USAGE}\n${GENERATE_USAGE}` };

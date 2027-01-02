@@ -107,3 +107,6 @@ export type {
   GateResult
 } from "./gate.js";
 export { sha256Hex } from "./sha256.js";
+
+export { PATCHES, applyPatch, evaluatePatches, formatPatchReport } from "./patch.js";
+export type { PatchCase, PatchDefinition, PatchReport, PatchCandidateResult, ArmSummary } from "./patch.js";
