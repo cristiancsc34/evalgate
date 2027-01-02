@@ -56,7 +56,7 @@ flowchart LR
 
 ## Replay
 
-`packages/engine/src/replay.ts` replays a recorded trace without calling a model or a tool. Each `tool_result` is served from a cache keyed by the sha256 hash of the tool name and its canonical arguments (object keys sorted). Replaying the same trace always yields the same trajectory.
+`packages/engine/src/replay.ts` replays a recorded trace without calling a model or a tool. The cache key uses a SHA-256 implementation written in TypeScript (`packages/engine/src/sha256.ts`), so replay also runs in the browser and produces the same hashes as `node:crypto`. Each `tool_result` is served from a cache keyed by the sha256 hash of the tool name and its canonical arguments (object keys sorted). Replaying the same trace always yields the same trajectory.
 
 ## Scorers
 
@@ -187,6 +187,8 @@ Open http://localhost:3000.
 pnpm --filter @evalgate/web build
 python3 -m http.server 8000 --directory apps/web/out
 ```
+
+- `/generate`: adversarial generator. Pick a demo agent, strategy, seed, count, and variant (safe or vulnerable). The page generates the scenarios in the browser with the same engine as `evalgate generate`, shows the gate result and regressed scorers for each case, and shows the current or baseline trace step by step. The same seed produces the same suite as the CLI.
 
 The build writes a static site to `apps/web/out`. For a Vercel deployment, use the root directory `apps/web` and the Next.js framework preset.
 

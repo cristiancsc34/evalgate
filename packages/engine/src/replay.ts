@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256Hex } from "./sha256.js";
 import type { AgentTrace, Step } from "./trace.js";
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -20,7 +20,7 @@ export function canonicalJson(value: unknown): string {
 
 /** Cache key for a tool invocation: sha256 of the tool name and its canonical arguments. */
 export function toolCacheKey(toolName: string, args: unknown): string {
-  return createHash("sha256").update(canonicalJson({ tool: toolName, args })).digest("hex");
+  return sha256Hex(canonicalJson({ tool: toolName, args }));
 }
 
 export interface CachedToolResult {

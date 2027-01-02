@@ -96,3 +96,14 @@ export type { Variant } from "./adversarial/generate.js";
 
 export { PROMPTS, runPromptAgent, buildPromptDemoSuite } from "./prompt-demo.js";
 export type { PromptVersion, PromptDemoSuite } from "./prompt-demo.js";
+
+export { runGate, scoreTrace } from "./gate.js";
+export type {
+  GateExpectations,
+  GateCase,
+  GateSuite,
+  GateScorerResult,
+  GateCaseResult,
+  GateResult
+} from "./gate.js";
+export { sha256Hex } from "./sha256.js";
